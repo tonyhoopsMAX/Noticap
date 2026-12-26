@@ -1,0 +1,277 @@
+package com.example
+
+import android.app.Application
+import android.app.Notification
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppMode
+import com.example.data.CapPreset
+import com.example.data.LimitWindow
+import com.example.data.db.FilterVerdict
+import com.example.data.db.NotiCapRepository
+import com.example.ui.theme.AppFontStyle
+import com.example.ui.theme.buildTypography
+import com.example.viewmodel.NotiCapViewModel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class ViewModelLaunchTest {
+    @Test
+    fun `instantiate NotiCapViewModel and verify extras hidden by default`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val factory = ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+        val vm = factory.create(NotiCapViewModel::class.java)
+        assertNotNull(vm.uiState.value.dailyQuote)
+        assertFalse("Arcade & Leaderboard should be hidden by default", vm.uiState.value.showOptionalExtras)
+        AppFontStyle.entries.forEach { style ->
+            assertNotNull(buildTypography(style))
+        }
+    }
+
+    @Test
+    fun `presets apply caps cleanly while preserving banking unlimited and Android 15 OTP fail-open`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = NotiCapRepository(app)
+
+        repo.ensureRuleExists("com.instagram.android", 3, LimitWindow.DAY)
+        repo.ensureRuleExists("com.example.mybank", 3, LimitWindow.DAY)
+        val smsRule = repo.ensureRuleExists("com.google.android.apps.messaging", 3, LimitWindow.DAY)
+
+        repo.applyCapPreset(CapPreset.MINIMAL)
+        val updatedSocial = repo.dao.getRule("com.instagram.android")!!
+        val updatedBank = repo.dao.getRule("com.example.mybank")!!
+        assertEquals(1, updatedSocial.limitCount)
+        assertEquals(AppMode.UNLIMITED.name, updatedBank.modeName)
+        assertTrue(updatedBank.alwaysAllowAll)
+
+        // Force zero cap on Messages and verify both redacted Android 15+ OTP and default SMS OTP pass
+        repo.dao.upsertRule(smsRule.copy(limitCount = 0, modeName = AppMode.MANUAL.name))
+        val redactedDecision = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_redacted_1",
+            packageName = "com.google.android.apps.messaging",
+            sender = "Bank",
+            preview = "Sensitive notification content hidden",
+            category = Notification.CATEGORY_MESSAGE,
+            isSensitiveRedacted = true,
+            isDefaultSmsApp = true,
+        )
+        assertEquals(FilterVerdict.EXCEPTION, redactedDecision.verdict)
+
+        val smsOtpDecision = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_sms_otp_2",
+            packageName = "com.google.android.apps.messaging",
+            sender = "Alert",
+            preview = "Your verification code is 492811",
+            category = Notification.CATEGORY_MESSAGE,
+            isSensitiveRedacted = false,
+            isDefaultSmsApp = true,
+        )
+        assertEquals(FilterVerdict.EXCEPTION, smsOtpDecision.verdict)
+    }
+
+    @Test
+    fun `first then hold mode allows initial alert and holds subsequent repeats`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = NotiCapRepository(app)
+
+        val rule = repo.ensureRuleExists("com.whatsapp", 1, LimitWindow.DAY)
+        repo.dao.upsertRule(rule.copy(modeName = AppMode.FIRST_THEN_HOLD.name))
+
+        val firstAlert = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_wa_1",
+            packageName = "com.whatsapp",
+            sender = "Alice",
+            preview = "Hello there!",
+            category = Notification.CATEGORY_MESSAGE,
+        )
+        assertEquals(FilterVerdict.ALLOW, firstAlert.verdict)
+
+        val secondAlert = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_wa_2",
+            packageName = "com.whatsapp",
+            sender = "Alice",
+            preview = "Are you free today?",
+            category = Notification.CATEGORY_MESSAGE,
+        )
+        assertEquals(FilterVerdict.HOLD, secondAlert.verdict)
+    }
+
+    @Test
+    fun `temporary pass bypasses cap while active and returns to cap after expiry`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = NotiCapRepository(app)
+
+        val pkg = "com.ubercab"
+        val rule = repo.ensureRuleExists(pkg, 0, LimitWindow.DAY)
+        repo.dao.upsertRule(rule.copy(modeName = AppMode.MANUAL.name, limitCount = 0, repeatBreakthroughEnabled = false))
+
+        // Normal check -> HOLD
+        val heldBefore = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_uber_1",
+            packageName = pkg,
+            sender = "Uber",
+            preview = "Driver approaching",
+            category = null,
+        )
+        assertEquals(FilterVerdict.HOLD, heldBefore.verdict)
+
+        // Grant 30 min pass
+        repo.grantTemporaryPass(pkg, System.currentTimeMillis() + 1800000L)
+        val allowedDuringPass = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_uber_2",
+            packageName = pkg,
+            sender = "Uber",
+            preview = "Driver has arrived!",
+            category = null,
+        )
+        assertEquals(FilterVerdict.EXCEPTION, allowedDuringPass.verdict)
+        assertEquals("Temporary Pass active", allowedDuringPass.exceptionReason)
+
+        // Clear pass
+        repo.grantTemporaryPass(pkg, 0L)
+        val heldAfterPass = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_uber_3",
+            packageName = pkg,
+            sender = "Uber",
+            preview = "Rate your ride",
+            category = null,
+        )
+        assertEquals(FilterVerdict.HOLD, heldAfterPass.verdict)
+    }
+
+    @Test
+    fun `channel cap targets noisy group chat while leaving global app untouched`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = NotiCapRepository(app)
+
+        val pkg = "com.slack"
+        val rule = repo.ensureRuleExists(pkg, 10, LimitWindow.DAY)
+        repo.dao.upsertRule(rule.copy(limitCount = 10, modeName = AppMode.MANUAL.name))
+
+        // Cap #random at 1 per day
+        repo.upsertChannelCap(
+            packageName = pkg,
+            channelName = "#random",
+            limitCount = 1,
+            window = LimitWindow.DAY,
+            mode = AppMode.MANUAL,
+        )
+
+        // First message in #random -> ALLOW
+        val firstRandom = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_slack_1",
+            packageName = pkg,
+            sender = "Bob",
+            preview = "Look at this meme",
+            category = Notification.CATEGORY_MESSAGE,
+            channelTag = "#random",
+        )
+        assertEquals(FilterVerdict.ALLOW, firstRandom.verdict)
+
+        // Second message in #random -> HOLD because channel cap hit
+        val secondRandom = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_slack_2",
+            packageName = pkg,
+            sender = "Charlie",
+            preview = "Haha nice meme",
+            category = Notification.CATEGORY_MESSAGE,
+            channelTag = "#random",
+        )
+        assertEquals(FilterVerdict.HOLD, secondRandom.verdict)
+
+        // Message in #urgent-work -> ALLOW because it's not #random and slack global cap is 10
+        val urgentWork = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_slack_3",
+            packageName = pkg,
+            sender = "Boss",
+            preview = "Deployment ready for review",
+            category = Notification.CATEGORY_MESSAGE,
+            channelTag = "#urgent-work",
+        )
+        assertEquals(FilterVerdict.ALLOW, urgentWork.verdict)
+    }
+
+    @Test
+    fun `repeat breakthrough lets 3 rapid messages within 10 minutes pass through cap`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = NotiCapRepository(app)
+
+        val pkg = "com.telegram.messenger"
+        val rule = repo.ensureRuleExists(pkg, 0, LimitWindow.DAY)
+        // Clear priority keywords so they don't trigger priority exception
+        repo.dao.upsertRule(rule.copy(limitCount = 0, modeName = AppMode.MANUAL.name, priorityKeywordsCsv = "", repeatBreakthroughEnabled = true))
+
+        // First message -> HOLD (cap is 0)
+        val m1 = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_tg_1",
+            packageName = pkg,
+            sender = "Mom",
+            preview = "Where are you right now?",
+            category = Notification.CATEGORY_MESSAGE,
+        )
+        assertEquals(FilterVerdict.HOLD, m1.verdict)
+
+        // Second message -> HOLD
+        val m2 = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_tg_2",
+            packageName = pkg,
+            sender = "Mom",
+            preview = "Are you at home?",
+            category = Notification.CATEGORY_MESSAGE,
+        )
+        assertEquals(FilterVerdict.HOLD, m2.verdict)
+
+        // Third message from same sender within 10m -> EXCEPTION (Breakthrough)
+        val m3 = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_tg_3",
+            packageName = pkg,
+            sender = "Mom",
+            preview = "Please check your messages",
+            category = Notification.CATEGORY_MESSAGE,
+        )
+        assertEquals(FilterVerdict.EXCEPTION, m3.verdict)
+        assertEquals("Repeat breakthrough (3+ in 10m)", m3.exceptionReason)
+    }
+
+    @Test
+    fun `duplicate collapsing increments count for identical alerts on same day`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = NotiCapRepository(app)
+
+        val pkg = "com.food.delivery"
+        val rule = repo.ensureRuleExists(pkg, 0, LimitWindow.DAY)
+        repo.dao.upsertRule(rule.copy(limitCount = 0, modeName = AppMode.MANUAL.name))
+
+        val d1 = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_food_1",
+            packageName = pkg,
+            sender = "FoodApp",
+            preview = "Your order is being prepared",
+            category = null,
+        )
+        assertEquals(FilterVerdict.HOLD, d1.verdict)
+
+        val d2 = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_food_2",
+            packageName = pkg,
+            sender = "FoodApp",
+            preview = "Your order is being prepared",
+            category = null,
+        )
+        assertEquals(FilterVerdict.HOLD, d2.verdict)
+
+        val heldEvents = repo.dao.getHeldEventsOnce()
+        val collapsed = heldEvents.firstOrNull { it.packageName == pkg }
+        assertNotNull(collapsed)
+        assertEquals(2, collapsed!!.duplicateCount)
+    }
+}
