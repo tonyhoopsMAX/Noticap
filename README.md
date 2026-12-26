@@ -43,7 +43,7 @@ After using it a few days, please tell me:
 • Did the filter randomly stop running on your phone?
 • What confused you during setup?
 
-📧 [feedback email] · 🐛 Bug reports: [GitHub Issues link]
+📧 [srabonshadhin93@gmail.com] ·
 
 ──────────────────────────────────
 
