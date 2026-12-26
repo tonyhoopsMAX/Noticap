@@ -17,7 +17,7 @@ Extra alerts stay quietly in a private on-device inbox until *you* are ready to 
 <br />
 
 [![Download APK](https://img.shields.io/badge/Download_APK-GitHub_Releases-2ea44f?style=for-the-badge&logo=android&logoColor=white)](https://github.com/tonyhoopsMAX/Noticap/releases)
-[![Send Feedback](https://img.shields.io/badge/Send_Feedback-2_Min_Form-1a73e8?style=for-the-badge&logo=googleforms&logoColor=white)](YOUR_GOOGLE_FORM_LINK)
+[![Send Feedback](https://img.shields.io/badge/Send_Feedback-2_Min_Form-1a73e8?style=for-the-badge&logo=googleforms&logoColor=white)](https://forms.gle/DvqyLst17m16hsPq7)
 [![Report Bug](https://img.shields.io/badge/Report_Bug-GitHub_Issues-24292e?style=for-the-badge&logo=github&logoColor=white)](https://github.com/tonyhoopsMAX/Noticap/issues)
 
 </div>
