@@ -1,8 +1,8 @@
 # NotiCap Privacy Policy
 
-**Last updated:** [DATE]
-**Developer:** [YOUR NAME OR HANDLE]
-**Contact:** [GITHUB ISSUES LINK] or [FEEDBACK FORM LINK]
+**Last updated:** [26/12/2026]
+**Developer:** [Nipkit]
+**Contact:** [srabonshadhin93@gmail.com]
 
 ## Summary
 
