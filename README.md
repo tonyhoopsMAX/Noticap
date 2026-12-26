@@ -43,7 +43,7 @@ After using it a few days, please tell me:
 • Did the filter randomly stop running on your phone?
 • What confused you during setup?
 
-📧 [srabonshadhin93@gmail.com] ·
+📧 [srabonshadhin93@gmail.com]
 
 ──────────────────────────────────
 
@@ -55,9 +55,6 @@ HOW TO INSTALL
    (it's just unknown to Google — nothing leaves your phone)
 4. Open NotiCap → grant Notification Access (the only
    required permission)
-
-APK SHA-256: [paste]
-Privacy policy: [link]
 
 Made with ❤️ by one indie dev. If it helps you, tips are
 welcome but never required.
