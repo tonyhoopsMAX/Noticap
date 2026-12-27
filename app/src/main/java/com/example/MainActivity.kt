@@ -152,9 +152,6 @@ private fun NotiCapRoot(viewModel: NotiCapViewModel) {
         if (showIntroSplash) {
             SplashIntroScreen(
                 isDark = isDark,
-                festivalTheme = state.effectiveFestivalTheme,
-                nextEventSummary = "Next: ${state.liveFestivalState.nextEventTitle} · ${state.liveFestivalState.nextEventDateLabel}",
-                dailyQuote = state.dailyQuote,
                 onAppearPlayMelody = viewModel::playIntroMelody,
                 onFinish = { showIntroSplash = false },
             )
@@ -319,6 +316,7 @@ private fun NotiCapRoot(viewModel: NotiCapViewModel) {
                                         onExtendFocus = { viewModel.extendFocus(15) },
                                         onRefreshQuote = { viewModel.refreshDailyQuote(showFeedback = true) },
                                         onOpenInsights = { viewModel.selectTab(MainTab.INSIGHTS) },
+                                        onViewAllApps = { viewModel.selectTab(MainTab.APPS) },
                                     )
                                     MainTab.APPS -> AppsScreen(
                                         state = state,
@@ -332,6 +330,11 @@ private fun NotiCapRoot(viewModel: NotiCapViewModel) {
                                         onApplyPreset = viewModel::applyCapPreset,
                                         onSyncApps = viewModel::resyncInstalledApps,
                                         onFixService = viewModel::fixServiceHealth,
+                                        onUpdateAppMode = viewModel::updateAppMode,
+                                        onUpdateAppLimit = viewModel::updateAppLimit,
+                                        onUpdateAppWindow = viewModel::updateAppWindow,
+                                        onUpdateAppOverflow = viewModel::updateAppOverflow,
+                                        onToggleAppQuiet = viewModel::toggleQuietSchedule,
                                     )
                                     MainTab.HELD -> HeldScreen(
                                         state = state,
@@ -417,7 +420,6 @@ private fun NotiCapRoot(viewModel: NotiCapViewModel) {
                                         onToggleHolidaySound = viewModel::toggleHolidaySound,
                                         onOpenArcade = { viewModel.setArcadeOpen(true) },
                                         onPreviewSong = viewModel::playSongPreview,
-                                        onReplayIntro = { showIntroSplash = true },
                                         onPruneHistory = viewModel::pruneOldHistoryNow,
                                         onOpenGuide = { showGuideSheet = true },
                                         onOpenTerms = {

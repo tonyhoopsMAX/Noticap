@@ -249,7 +249,7 @@ fun LeaderboardSheet(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Your local notification capping works 100% offline. Sign in with Google only if you want to compete on the live daily & weekly leaderboard.",
+                            text = "Your local notification capping works on-device by default. Sign in with Google only if you want to compete on the live daily & weekly leaderboard.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

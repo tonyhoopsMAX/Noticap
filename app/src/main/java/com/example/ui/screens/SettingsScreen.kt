@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,17 +16,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Public
@@ -63,7 +62,6 @@ import com.example.ui.components.ExpressiveSectionLabel
 import com.example.ui.components.ExpressiveSettingRow
 import com.example.ui.components.ExpressiveSettingSwitchRow
 import com.example.ui.components.SegmentedPosition
-import com.example.ui.components.segmentedPositionFor
 import com.example.ui.theme.AccentPalette
 import com.example.ui.theme.AppFontStyle
 import com.example.ui.theme.LocalSemanticColors
@@ -108,7 +106,6 @@ fun SettingsScreen(
     onToggleHolidaySound: (Boolean) -> Unit = {},
     onOpenArcade: () -> Unit = {},
     onPreviewSong: () -> Unit = {},
-    onReplayIntro: () -> Unit = {},
     onPruneHistory: () -> Unit = {},
     onOpenGuide: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
@@ -143,135 +140,89 @@ fun SettingsScreen(
     val safeUserFolder = CloudBackupHelper.sanitizeFolderName(state.cloudBackupUserName)
     val checklistDone = state.checklist.completedCount(state.hyperOsProfile)
     val checklistTotal = state.checklist.totalCount(state.hyperOsProfile)
-    val hasOemAlert = !state.listenerPermissionGranted ||
-        !state.postNotifPermissionGranted ||
+    val isListenerStopped = !state.listenerPermissionGranted || !state.serviceRunning
+    val hasBatteryWarning = !state.postNotifPermissionGranted ||
         !state.checklist.batteryNoRestrictions ||
         (state.hyperOsProfile.supportsAutostartSetting && !state.checklist.autostartEnabled)
 
     val showProtection = matches(
-        "rule", "preset", "work", "student", "minimal", "limit", "auto", "learn",
+        "rule", "preset", "work", "student", "minimal", "limit", "auto", "learn", "exception",
         "permission", "notification", "battery", "oem", "xiaomi", "hyperos", "autostart", "test",
-        "digest", "lock", "biometric", "purge", "recurring", "focus", "calm", "breakthrough", "widget", "tile",
+        "digest", "lock", "biometric", "purge", "breakthrough",
     )
-    val showSounds = matches("sound", "bucket", "chime", "milestone", "bell", "zen", "arcade", "coin", "song", "audio")
-    val showPersonalization = matches("theme", "appearance", "dark", "amoled", "color", "accent", "font", "language", "country", "festival", "online", "holiday", "world")
+    val showFocus = matches("recurring", "focus", "quiet", "schedule", "calm", "widget", "tile")
+    val showAppearanceSounds = matches(
+        "theme", "appearance", "dark", "amoled", "color", "accent", "font", "language", "country",
+        "festival", "online", "holiday", "world", "sound", "bucket", "chime", "milestone", "bell", "zen", "audio",
+    )
     val showBackup = matches("cloud", "backup", "restore", "drive", "terabox", "export", "history", "clean")
-    val showLabHelp = matches("plugin", "shizuku", "experimental", "guide", "handbook", "terms", "walkthrough", "intro", "tip", "support", "optional", "extras", "arcade", "leaderboard")
+    val showOptionalExtras = matches("optional", "extras", "arcade", "leaderboard", "cosmetic", "plugin", "shizuku", "experimental")
+    val showHelpAbout = matches("guide", "handbook", "privacy", "terms", "walkthrough", "tip", "support", "version", "about")
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // Header + Search Bar
         item(key = "settings_header") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column {
-                    Text(
-                        text = strings.settingsTitle,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Organized controls · fast access · local-first privacy",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = strings.settingsTitle,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 ExpressiveSearchPill(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
-                    placeholder = "Search settings, sounds, OEM battery…",
+                    placeholder = "Search settings, battery, sounds",
                     modifier = Modifier.testTag("settings_search_input"),
                 )
             }
         }
 
-        // Urgent Red Alert Island whenever any required permission/keep-alive is missing
-        if (hasOemAlert && q.isBlank()) {
-            item(key = "settings_urgent_alerts") {
-                val alerts = buildList {
-                    if (!state.listenerPermissionGranted) {
-                        add(
-                            Triple(
-                                "Notification Access is off",
-                                "NotiCap cannot cap or hold alerts until turned ON.",
-                                { onToggleChecklist("notificationAccess") },
-                            ),
-                        )
-                    }
-                    if (!state.postNotifPermissionGranted) {
-                        add(
-                            Triple(
-                                "Post notifications is off",
-                                "Daily milestone reminders & bundled digests cannot appear.",
-                                { onRequestPostNotifPermission() },
-                            ),
-                        )
-                    }
-                    if (!state.checklist.batteryNoRestrictions) {
-                        add(
-                            Triple(
-                                "Battery optimization may pause capping",
-                                "Tap to allow Unrestricted background battery for NotiCap.",
-                                { onToggleChecklist("battery") },
-                            ),
-                        )
-                    }
-                    if (state.hyperOsProfile.supportsAutostartSetting && !state.checklist.autostartEnabled) {
-                        add(
-                            Triple(
-                                state.hyperOsProfile.autostartTitle + " is off",
-                                "Required on ${state.hyperOsProfile.label} so capping survives reboot.",
-                                { onToggleChecklist("autostart") },
-                            ),
-                        )
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ExpressiveSectionLabel(
-                        title = "Action required",
-                        trailing = "${alerts.size} needs attention",
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    alerts.forEachIndexed { idx, (title, subtitle, action) ->
-                        ExpressiveSettingRow(
-                            icon = if (idx == 0) Icons.Outlined.Security else Icons.Outlined.BatteryChargingFull,
-                            title = title,
-                            subtitle = subtitle,
-                            position = segmentedPositionFor(idx, alerts.size),
-                            iconBg = MaterialTheme.colorScheme.error,
-                            iconTint = MaterialTheme.colorScheme.onError,
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            titleColor = MaterialTheme.colorScheme.onErrorContainer,
-                            subtitleColor = MaterialTheme.colorScheme.onErrorContainer,
-                            badgeText = "Fix",
-                            badgeBg = MaterialTheme.colorScheme.error,
-                            badgeFg = MaterialTheme.colorScheme.onError,
-                            onClick = action,
-                        )
-                    }
-                }
+        // Red urgent row ONLY when Notification Access or listener service is actually stopped
+        if (isListenerStopped && q.isBlank()) {
+            item(key = "settings_stopped_alert") {
+                ExpressiveSettingRow(
+                    icon = Icons.Outlined.Security,
+                    title = if (!state.listenerPermissionGranted) {
+                        "Notification Access is off"
+                    } else {
+                        "Filtering service stopped"
+                    },
+                    subtitle = "Tap to restore filtering so caps can run reliably.",
+                    position = SegmentedPosition.SINGLE,
+                    iconBg = MaterialTheme.colorScheme.error,
+                    iconTint = MaterialTheme.colorScheme.onError,
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    titleColor = MaterialTheme.colorScheme.onErrorContainer,
+                    subtitleColor = MaterialTheme.colorScheme.onErrorContainer,
+                    badgeText = "Fix",
+                    badgeBg = MaterialTheme.colorScheme.error,
+                    badgeFg = MaterialTheme.colorScheme.onError,
+                    onClick = { onToggleChecklist("notificationAccess") },
+                    modifier = Modifier.testTag("settings_urgent_listener_row"),
+                )
             }
         }
 
-        // Group 1: Protection & Rules
+        // 1. Protection and exceptions
         if (showProtection) {
             item(key = "group_protection") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ExpressiveSectionLabel("Protection & rules")
-                    Spacer(modifier = Modifier.height(4.dp))
+                    ExpressiveSectionLabel(title = "Protection and exceptions", showWavyAccent = true)
+                    Spacer(modifier = Modifier.height(6.dp))
                     ExpressiveSettingRow(
                         icon = Icons.Outlined.Tune,
                         title = "Presets, default rule & auto learning",
                         subtitle = buildString {
                             state.activePreset?.let { append("${it.label} preset · ") }
                             append("${state.globalDefaultLimit} / ${state.globalDefaultWindow.shortLabel} · ")
-                            append(if (state.autoLearningEnabled) "Learning ON (${state.learningPeriodDays}d)" else "Manual only")
+                            append(if (state.autoLearningEnabled) "Learning on (${state.learningPeriodDays}d)" else "Manual only")
                         },
                         position = SegmentedPosition.TOP,
-                        iconBg = MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = { activeSheet = SettingsSheetType.RULES_LEARNING },
                         modifier = Modifier.testTag("settings_row_rules_learning"),
                     )
@@ -279,53 +230,63 @@ fun SettingsScreen(
                         icon = Icons.Outlined.Fingerprint,
                         title = "Inbox digests, lock & auto-purge",
                         subtitle = buildString {
-                            append(if (state.digestEnabled) "Digests (${state.digestTimesCsv})" else "Digests OFF")
+                            append(if (state.digestEnabled) "Digests (${state.digestTimesCsv})" else "Digests off")
                             append(" · ")
-                            append(if (state.inboxLockEnabled) "Biometric lock ON" else "Unlocked")
+                            append(if (state.inboxLockEnabled) "Lock on" else "Unlocked")
                             if (state.autoPurgeDays > 0) append(" · Purge ${state.autoPurgeDays}d")
                         },
                         position = SegmentedPosition.MIDDLE,
-                        iconBg = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = { activeSheet = SettingsSheetType.INBOX_PRIVACY },
                         modifier = Modifier.testTag("settings_row_inbox_privacy"),
                     )
-                    ExpressiveSettingRow(
-                        icon = Icons.Outlined.Spa,
-                        title = "Recurring Focus, Calm Mode & widget",
-                        subtitle = buildString {
-                            append(if (state.recurringFocusEnabled) "Schedule ON" else "Schedule OFF")
-                            if (state.calmModeEnabled) append(" · Calm Mode ON")
-                            if (state.repeatBreakthroughEnabled) append(" · Breakthrough ON")
-                        },
-                        position = SegmentedPosition.MIDDLE,
-                        iconBg = MaterialTheme.colorScheme.tertiaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        badgeText = if (state.calmModeEnabled) "Calm" else null,
-                        onClick = { activeSheet = SettingsSheetType.FOCUS_CALM },
-                        modifier = Modifier.testTag("settings_row_focus_calm"),
-                    )
+                    val (badgeLabel, badgeBg, badgeFg) = when {
+                        isListenerStopped -> Triple(
+                            "Stopped",
+                            MaterialTheme.colorScheme.errorContainer,
+                            MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        hasBatteryWarning -> Triple(
+                            "Check",
+                            semantic.warningContainer,
+                            semantic.onWarningContainer,
+                        )
+                        else -> Triple(
+                            "Ready",
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     ExpressiveSettingRow(
                         icon = Icons.Outlined.Security,
                         title = "Permissions & OEM keep-alive",
-                        subtitle = "${state.hyperOsProfile.label} · $checklistDone/$checklistTotal safeguards ready" +
+                        subtitle = "${state.hyperOsProfile.label} · $checklistDone/$checklistTotal checks ready" +
                             if (DeviceIntegration.isStrictChineseOem()) " · Strict battery rules" else "",
                         position = SegmentedPosition.MIDDLE,
-                        iconBg = if (hasOemAlert) MaterialTheme.colorScheme.errorContainer else semantic.allowedContainer,
-                        iconTint = if (hasOemAlert) MaterialTheme.colorScheme.error else semantic.allowed,
-                        badgeText = if (hasOemAlert) "Check" else "Ready",
-                        badgeBg = if (hasOemAlert) MaterialTheme.colorScheme.errorContainer else semantic.allowedContainer,
-                        badgeFg = if (hasOemAlert) MaterialTheme.colorScheme.error else semantic.onAllowedContainer,
+                        iconBg = when {
+                            isListenerStopped -> MaterialTheme.colorScheme.errorContainer
+                            hasBatteryWarning -> semantic.warningContainer
+                            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        iconTint = when {
+                            isListenerStopped -> MaterialTheme.colorScheme.error
+                            hasBatteryWarning -> semantic.warning
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                        badgeText = badgeLabel,
+                        badgeBg = badgeBg,
+                        badgeFg = badgeFg,
                         onClick = { activeSheet = SettingsSheetType.KEEP_ALIVE_OEM },
                         modifier = Modifier.testTag("settings_row_keep_alive"),
                     )
                     ExpressiveSettingRow(
                         icon = Icons.Outlined.Science,
                         title = "Test filtering rules locally",
-                        subtitle = "Simulate incoming alerts, VIPs & keywords safely",
+                        subtitle = "Simulate incoming alerts, VIPs, and keywords safely",
                         position = SegmentedPosition.BOTTOM,
-                        iconBg = semantic.exceptionContainer,
-                        iconTint = semantic.exception,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = onOpenRuleTester,
                         modifier = Modifier.testTag("open_rule_tester_button"),
                     )
@@ -333,64 +294,44 @@ fun SettingsScreen(
             }
         }
 
-        // Group 2: Alerts & Sound Bucket
-        if (showSounds) {
-            item(key = "group_sounds") {
+        // 2. Focus and Quiet Hours
+        if (showFocus) {
+            item(key = "group_focus") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ExpressiveSectionLabel("Alerts & sound bucket")
-                    Spacer(modifier = Modifier.height(4.dp))
+                    ExpressiveSectionLabel(title = "Focus and Quiet Hours", showWavyAccent = true)
+                    Spacer(modifier = Modifier.height(6.dp))
                     ExpressiveSettingRow(
-                        icon = Icons.Outlined.GraphicEq,
-                        title = "Notification sound bucket",
-                        subtitle = "${state.soundBucketPack.label} · Milestone every ${state.dailyMilestoneTarget} held",
-                        position = SegmentedPosition.TOP,
-                        iconBg = MaterialTheme.colorScheme.tertiaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        badgeText = if (state.holidaySoundEnabled) "Active" else "Muted",
-                        onClick = { activeSheet = SettingsSheetType.SOUND_BUCKET },
-                        modifier = Modifier.testTag("settings_row_sound_bucket"),
+                        icon = Icons.Outlined.Spa,
+                        title = "Recurring Focus, Calm Mode & widget",
+                        subtitle = buildString {
+                            append(if (state.recurringFocusEnabled) "Schedule on" else "Schedule off")
+                            if (state.calmModeEnabled) append(" · Calm Mode on")
+                            if (state.repeatBreakthroughEnabled) append(" · Repeat breakthrough on")
+                        },
+                        position = SegmentedPosition.SINGLE,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        badgeText = if (state.calmModeEnabled) "Calm" else null,
+                        onClick = { activeSheet = SettingsSheetType.FOCUS_CALM },
+                        modifier = Modifier.testTag("settings_row_focus_calm"),
                     )
-                    ExpressiveSettingSwitchRow(
-                        icon = Icons.Outlined.MusicNote,
-                        title = "In-app chimes & sounds",
-                        subtitle = "Play soft synthesized cues on start, held & milestones",
-                        checked = state.holidaySoundEnabled,
-                        onCheckedChange = onToggleHolidaySound,
-                        position = if (state.showOptionalExtras) SegmentedPosition.MIDDLE else SegmentedPosition.BOTTOM,
-                        iconBg = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        switchModifier = Modifier.testTag("holiday_sound_toggle"),
-                    )
-                    if (state.showOptionalExtras) {
-                        ExpressiveSettingRow(
-                            icon = Icons.Outlined.SportsEsports,
-                            title = "Calm Arcade & cosmetics",
-                            subtitle = "Play quick mini-games & unlock splash badges",
-                            position = SegmentedPosition.BOTTOM,
-                            iconBg = semantic.heldContainer,
-                            iconTint = semantic.onHeldContainer,
-                            badgeText = "${state.calmCoins} ★",
-                            onClick = onOpenArcade,
-                            modifier = Modifier.testTag("settings_open_arcade_button"),
-                        )
-                    }
                 }
             }
         }
 
-        // Group 3: Personalization & Themes
-        if (showPersonalization) {
-            item(key = "group_personalization") {
+        // 3. Appearance and sounds
+        if (showAppearanceSounds) {
+            item(key = "group_appearance_sounds") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ExpressiveSectionLabel("Personalization")
-                    Spacer(modifier = Modifier.height(4.dp))
+                    ExpressiveSectionLabel(title = "Appearance and sounds", showWavyAccent = true)
+                    Spacer(modifier = Modifier.height(6.dp))
                     ExpressiveSettingRow(
                         icon = Icons.Outlined.Palette,
                         title = "Appearance, palette & fonts",
                         subtitle = "${state.themeMode.label} · ${state.accentPalette.label} · ${state.fontStyle.label}",
                         position = SegmentedPosition.TOP,
-                        iconBg = MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = { activeSheet = SettingsSheetType.APPEARANCE },
                         modifier = Modifier.testTag("settings_row_appearance"),
                     )
@@ -399,19 +340,41 @@ fun SettingsScreen(
                         title = "${strings.languageLabel} & ${g.countryLabel}",
                         subtitle = "${state.appLanguage.nativeLabel} · ${state.countryCode.uppercase()}",
                         position = SegmentedPosition.MIDDLE,
-                        iconBg = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = { activeSheet = SettingsSheetType.LANGUAGE_REGION },
                         modifier = Modifier.testTag("settings_row_language_region"),
+                    )
+                    ExpressiveSettingRow(
+                        icon = Icons.Outlined.GraphicEq,
+                        title = "Notification sound bucket",
+                        subtitle = "${state.soundBucketPack.label} · Milestone every ${state.dailyMilestoneTarget} held",
+                        position = SegmentedPosition.MIDDLE,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        badgeText = if (state.holidaySoundEnabled) "Active" else "Off",
+                        onClick = { activeSheet = SettingsSheetType.SOUND_BUCKET },
+                        modifier = Modifier.testTag("settings_row_sound_bucket"),
+                    )
+                    ExpressiveSettingSwitchRow(
+                        icon = Icons.Outlined.MusicNote,
+                        title = "In-app chimes & sounds",
+                        subtitle = "Soft synthesized cues on start, held, and milestones",
+                        checked = state.holidaySoundEnabled,
+                        onCheckedChange = onToggleHolidaySound,
+                        position = SegmentedPosition.MIDDLE,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        switchModifier = Modifier.testTag("holiday_sound_toggle"),
                     )
                     ExpressiveSettingRow(
                         icon = Icons.Outlined.Public,
                         title = strings.onlineSectionTitle,
                         subtitle = "${state.effectiveFestivalTheme.label} · Next: ${state.liveFestivalState.nextEventTitle} (${state.liveFestivalState.daysUntilNextEvent}d)",
                         position = SegmentedPosition.BOTTOM,
-                        iconBg = MaterialTheme.colorScheme.tertiaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        badgeText = if (state.onlineFeaturesEnabled) "Online" else "Offline",
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
+                        badgeText = if (state.onlineFeaturesEnabled) "Online" else "Off",
                         onClick = { activeSheet = SettingsSheetType.ONLINE_THEMES },
                         modifier = Modifier.testTag("settings_row_online_themes"),
                     )
@@ -419,12 +382,12 @@ fun SettingsScreen(
             }
         }
 
-        // Group 4: Cloud & Local Backup
+        // 4. Backup and restore
         if (showBackup) {
             item(key = "group_backup") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ExpressiveSectionLabel("Cloud & data backup")
-                    Spacer(modifier = Modifier.height(4.dp))
+                    ExpressiveSectionLabel(title = "Backup and restore", showWavyAccent = true)
+                    Spacer(modifier = Modifier.height(6.dp))
                     ExpressiveSettingRow(
                         icon = Icons.Outlined.CloudUpload,
                         title = g.cloudTitle,
@@ -434,8 +397,8 @@ fun SettingsScreen(
                             "Folder NotiCap/$safeUserFolder · Local: ${state.lastBackupLabel}"
                         },
                         position = SegmentedPosition.SINGLE,
-                        iconBg = semantic.allowedContainer,
-                        iconTint = semantic.onAllowedContainer,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = { activeSheet = SettingsSheetType.CLOUD_BACKUP },
                         modifier = Modifier.testTag("settings_row_cloud_backup"),
                     )
@@ -443,74 +406,97 @@ fun SettingsScreen(
             }
         }
 
-        // Group 5: Labs, Guide & Indie Info
-        if (showLabHelp) {
-            item(key = "group_labs_help") {
+        // 5. Optional extras
+        if (showOptionalExtras) {
+            item(key = "group_optional_extras") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ExpressiveSectionLabel("Guide, labs & info")
-                    Spacer(modifier = Modifier.height(4.dp))
+                    ExpressiveSectionLabel(title = "Optional extras", showWavyAccent = true)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    ExpressiveSettingSwitchRow(
+                        icon = Icons.Outlined.SportsEsports,
+                        title = "Arcade & Focus leaderboard",
+                        subtitle = "Hidden by default to keep NotiCap quiet and focused",
+                        checked = state.showOptionalExtras,
+                        onCheckedChange = onToggleOptionalExtras,
+                        position = SegmentedPosition.TOP,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("settings_optional_extras_row"),
+                        switchModifier = Modifier.testTag("settings_optional_extras_switch"),
+                    )
+                    if (state.showOptionalExtras) {
+                        ExpressiveSettingRow(
+                            icon = Icons.Outlined.SportsEsports,
+                            title = "Calm Arcade & cosmetics",
+                            subtitle = "Play quick mini-games and unlock badges",
+                            position = SegmentedPosition.MIDDLE,
+                            iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            iconTint = MaterialTheme.colorScheme.onSurface,
+                            badgeText = "${state.calmCoins} ★",
+                            onClick = onOpenArcade,
+                            modifier = Modifier.testTag("settings_open_arcade_button"),
+                        )
+                    }
+                    ExpressiveSettingSwitchRow(
+                        icon = Icons.Outlined.Extension,
+                        title = "Plugins & Shizuku mode",
+                        subtitle = "Upcoming feature — not tested yet, coming soon.",
+                        checked = false,
+                        onCheckedChange = null,
+                        enabled = false,
+                        badgeText = "Soon",
+                        position = SegmentedPosition.BOTTOM,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("experimental_plugins_card"),
+                        switchModifier = Modifier.testTag("experimental_shizuku_switch"),
+                    )
+                }
+            }
+        }
+
+        // 6. Help, privacy and about
+        if (showHelpAbout) {
+            item(key = "group_help_about") {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ExpressiveSectionLabel(title = "Help, privacy and about", showWavyAccent = true)
+                    Spacer(modifier = Modifier.height(6.dp))
                     ExpressiveSettingRow(
                         icon = Icons.AutoMirrored.Outlined.MenuBook,
                         title = g.guideTitle,
-                        subtitle = "Complete A–Z handbook on caps, Held inbox, Focus & VIPs",
+                        subtitle = "A–Z handbook for caps, Held inbox, Focus, and VIPs",
                         position = SegmentedPosition.TOP,
-                        iconBg = MaterialTheme.colorScheme.primaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = onOpenGuide,
                         modifier = Modifier.testTag("settings_open_guide_button"),
                     )
                     ExpressiveSettingRow(
                         icon = Icons.Outlined.Gavel,
-                        title = "Terms & conditions",
-                        subtitle = "Simple indie free-app terms — no trackers, no ads",
+                        title = "Privacy & terms",
+                        subtitle = "On-device by default — no ads, no trackers",
                         position = SegmentedPosition.MIDDLE,
-                        iconBg = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = onOpenTerms,
                         modifier = Modifier.testTag("settings_open_terms_button"),
                     )
                     ExpressiveSettingRow(
                         icon = Icons.Rounded.PlayCircleOutline,
-                        title = "Replay setup walkthrough & intro",
-                        subtitle = "Revisit language, country, OEM battery tips & intro quote",
+                        title = "Setup walkthrough",
+                        subtitle = "Revisit language, preset, and battery tips",
                         position = SegmentedPosition.MIDDLE,
-                        iconBg = semantic.exceptionContainer,
-                        iconTint = semantic.exception,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurface,
                         onClick = onReplayOnboarding,
                         modifier = Modifier.testTag("replay_onboarding_button"),
-                    )
-                    ExpressiveSettingSwitchRow(
-                        icon = Icons.Outlined.SportsEsports,
-                        title = "Optional extras (Arcade & Leaderboard)",
-                        subtitle = "Hidden by default to keep NotiCap focused and calm",
-                        checked = state.showOptionalExtras,
-                        onCheckedChange = onToggleOptionalExtras,
-                        position = SegmentedPosition.MIDDLE,
-                        iconBg = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("settings_optional_extras_row"),
-                        switchModifier = Modifier.testTag("settings_optional_extras_switch"),
-                    )
-                    ExpressiveSettingSwitchRow(
-                        icon = Icons.Outlined.Extension,
-                        title = "Plugins & Shizuku mode",
-                        subtitle = "Warning: upcoming feature, not tested yet, coming soon.",
-                        checked = false,
-                        onCheckedChange = null,
-                        enabled = false,
-                        badgeText = "Untested",
-                        position = SegmentedPosition.MIDDLE,
-                        iconBg = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("experimental_plugins_card"),
-                        switchModifier = Modifier.testTag("experimental_shizuku_switch"),
                     )
                     ExpressiveSettingRow(
                         icon = Icons.Outlined.LocalCafe,
                         title = "Global tips support",
-                        subtitle = "Every feature stays free & ad-free · global tips coming soon",
-                        position = SegmentedPosition.BOTTOM,
-                        iconBg = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        subtitle = "Free and ad-free · global tips coming soon",
+                        position = SegmentedPosition.MIDDLE,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                         iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                         badgeText = "Soon",
                         enabled = false,
@@ -518,60 +504,61 @@ fun SettingsScreen(
                         onClick = {},
                         modifier = Modifier.testTag("support_tips_coming_soon_button"),
                     )
+                    ExpressiveSettingRow(
+                        icon = Icons.Outlined.Info,
+                        title = "NotiCap version",
+                        subtitle = "0.9.0 beta",
+                        position = SegmentedPosition.BOTTOM,
+                        iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        showChevron = false,
+                        onClick = {},
+                    )
                 }
             }
         }
 
-        if (!showProtection && !showSounds && !showPersonalization && !showBackup && !showLabHelp) {
+        if (!showProtection && !showFocus && !showAppearanceSounds && !showBackup && !showOptionalExtras && !showHelpAbout) {
             item(key = "settings_empty_search") {
                 EmptyStateCard(
                     title = "No matching settings",
-                    subtitle = "Try another keyword like sound, theme, language, cloud, or battery.",
+                    subtitle = "Try another keyword like sound, theme, language, backup, or battery.",
                 )
             }
         }
 
-        // Replay splash shortcut + Private by design footer
+        // Quiet honest privacy footer (no replay splash button)
         if (q.isBlank()) {
             item(key = "settings_privacy_footer") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton(
-                        onClick = onReplayIntro,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .testTag("replay_intro_button"),
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        Text("Replay splash intro & daily quote")
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = semantic.allowedContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PrivacyTip,
-                                contentDescription = null,
-                                tint = semantic.allowed,
-                                modifier = Modifier.size(22.dp),
+                        Icon(
+                            imageVector = Icons.Outlined.PrivacyTip,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "On-device by default",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = strings.privateByDesign,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = semantic.onAllowedContainer,
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "Everything is processed right here on your device. No notification text, contacts, or learning signals are ever uploaded anywhere.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = semantic.onAllowedContainer,
-                                )
-                            }
+                            Text(
+                                text = "Filtering runs locally on your phone. Notification text, contacts, and learning signals stay on your device unless you explicitly opt in to optional cloud features.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -641,7 +628,10 @@ fun SettingsScreen(
                         onDeleteLearnedData()
                         showResetConfirm = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
                 ) {
                     Text("Delete")
                 }

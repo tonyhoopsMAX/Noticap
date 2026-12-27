@@ -34,7 +34,7 @@ data class StoredPreferences(
     val focusDurationMinutes: Int = 0,
     val globalDefaultLimit: Int = 3,
     val globalDefaultWindow: LimitWindow = LimitWindow.DAY,
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val accentPalette: AccentPalette = AccentPalette.OCEAN,
     val autoEventThemeEnabled: Boolean = true,
     val festivalPreviewMode: FestivalPreviewMode = FestivalPreviewMode.AUTO,

@@ -22,26 +22,27 @@ import com.example.util.stringsForLanguage
 
 val LocalSemanticColors = staticCompositionLocalOf {
     SemanticColors(
-        allowed = Color(0xFF0E7C5F),
-        allowedContainer = Color(0xFFD5F3E8),
-        onAllowedContainer = Color(0xFF063A2C),
-        held = Color(0xFF0F6B7E),
-        heldContainer = Color(0xFFD2ECF2),
-        onHeldContainer = Color(0xFF06343E),
-        warning = Color(0xFFB45309),
-        warningContainer = Color(0xFFFEF3C7),
-        onWarningContainer = Color(0xFF5A2A03),
-        exception = Color(0xFF4F46E5),
-        exceptionContainer = Color(0xFFE0E7FF),
-        onExceptionContainer = Color(0xFF1E1B4B),
+        allowed = CalmMintLight,
+        allowedContainer = CalmMintContainerLight,
+        onAllowedContainer = CalmOnMintContainerLight,
+        held = Color(0xFF3E5650),
+        heldContainer = Color(0xFFE5EFEC),
+        onHeldContainer = Color(0xFF1A302A),
+        warning = CalmWarningLight,
+        warningContainer = CalmWarningContainerLight,
+        onWarningContainer = CalmOnWarningContainerLight,
+        exception = Color(0xFF285F6B),
+        exceptionContainer = Color(0xFFDCEEF2),
+        onExceptionContainer = Color(0xFF0E323A),
     )
 }
 
+// Calm Control shapes: clean 20dp cards, 12-14dp small controls, restrained curvature
 val AppShapes = Shapes(
-    small = RoundedCornerShape(topStart = 12.dp, topEnd = 8.dp, bottomEnd = 12.dp, bottomStart = 8.dp),
-    medium = RoundedCornerShape(topStart = 20.dp, topEnd = 14.dp, bottomEnd = 20.dp, bottomStart = 14.dp),
-    large = RoundedCornerShape(topStart = 26.dp, topEnd = 20.dp, bottomEnd = 26.dp, bottomStart = 20.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: Boolean): ColorScheme {
@@ -61,19 +62,19 @@ private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: 
         else -> LightSurfaceVariant
     }
     val surfaceContainerLow = when {
-        isAmoled -> Color(0xFF07090B)
-        isDark -> Color(0xFF12181B)
-        else -> Color(0xFFFFFFFF)
+        isAmoled -> Color(0xFF091311)
+        isDark -> DarkSurface
+        else -> LightSurface
     }
     val surfaceContainer = when {
-        isAmoled -> Color(0xFF0E1114)
-        isDark -> Color(0xFF182126)
-        else -> Color(0xFFF0F4F6)
+        isAmoled -> Color(0xFF0D1816)
+        isDark -> Color(0xFF112622)
+        else -> Color(0xFFEEF4F2)
     }
     val surfaceContainerHigh = when {
-        isAmoled -> Color(0xFF15191D)
-        isDark -> Color(0xFF202B31)
-        else -> Color(0xFFE7EDF0)
+        isAmoled -> AmoledSurfaceVariant
+        isDark -> DarkSurfaceVariant
+        else -> Color(0xFFE5EFEC)
     }
     val outline = if (isAmoled) AmoledOutline else if (isDark) DarkOutline else LightOutline
     val outlineVariant = if (isAmoled) AmoledOutlineVariant else if (isDark) DarkOutlineVariant else LightOutlineVariant
@@ -84,67 +85,67 @@ private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: 
         when (palette) {
             AccentPalette.OCEAN -> if (isDark || isAmoled) {
                 PaletteTokens(
-                    Color(0xFF67D5E8), Color(0xFF00363F), Color(0xFF004F5C), Color(0xFFB5F0FA),
-                    Color(0xFF7AD8B6), Color(0xFF124D3A), Color(0xFFC1F5DF),
-                    Color(0xFFFFB871), Color(0xFF5D3408), Color(0xFFFFDEC0),
+                    CalmMintDark, CalmOnMintDark, CalmMintContainerDark, CalmOnMintContainerDark,
+                    Color(0xFF8CC5B6), Color(0xFF142E28), Color(0xFFD2ECE5),
+                    CalmWarningDark, CalmWarningContainerDark, CalmOnWarningContainerDark,
                 )
             } else {
                 PaletteTokens(
-                    Color(0xFF0F6B7E), Color(0xFFFFFFFF), Color(0xFFCDEEF5), Color(0xFF04303A),
-                    Color(0xFF1B7A5D), Color(0xFFCFEFE3), Color(0xFF063829),
-                    Color(0xFFB55D12), Color(0xFFFFE5CC), Color(0xFF472002),
+                    CalmMintLight, CalmOnMintLight, CalmMintContainerLight, CalmOnMintContainerLight,
+                    Color(0xFF285F52), Color(0xFFE0EFEA), Color(0xFF0E2B24),
+                    CalmWarningLight, CalmWarningContainerLight, CalmOnWarningContainerLight,
                 )
             }
             AccentPalette.FOREST -> if (isDark || isAmoled) {
                 PaletteTokens(
-                    Color(0xFF77DAA9), Color(0xFF003822), Color(0xFF0D5236), Color(0xFFB9F6D6),
-                    Color(0xFF9ACFA8), Color(0xFF214A2F), Color(0xFFD0F0D9),
-                    Color(0xFFEAC16C), Color(0xFF543F0C), Color(0xFFFFE6B3),
+                    Color(0xFF77DAA9), Color(0xFF042618), Color(0xFF123B2A), Color(0xFFC2F5DC),
+                    Color(0xFF9ACFA8), Color(0xFF1B3325), Color(0xFFD2EAD8),
+                    CalmWarningDark, CalmWarningContainerDark, CalmOnWarningContainerDark,
                 )
             } else {
                 PaletteTokens(
-                    Color(0xFF1F7A5A), Color(0xFFFFFFFF), Color(0xFFCBF2E0), Color(0xFF043825),
-                    Color(0xFF3E6B4F), Color(0xFFD6EBD9), Color(0xFF10301C),
-                    Color(0xFF9B6A12), Color(0xFFFDEAC4), Color(0xFF3D2702),
+                    Color(0xFF1F7A5A), Color.White, Color(0xFFCBF2E0), Color(0xFF043825),
+                    Color(0xFF3E6B4F), Color(0xFFDCEEE0), Color(0xFF10301C),
+                    CalmWarningLight, CalmWarningContainerLight, CalmOnWarningContainerLight,
                 )
             }
             AccentPalette.SUNSET -> if (isDark || isAmoled) {
                 PaletteTokens(
-                    Color(0xFFFFB08F), Color(0xFF571E07), Color(0xFF7A2E11), Color(0xFFFFDACB),
-                    Color(0xFFF0BE82), Color(0xFF593E12), Color(0xFFFFE5C2),
-                    Color(0xFF81D2CE), Color(0xFF0F4C4A), Color(0xFFC4F2EF),
+                    Color(0xFFF2A98A), Color(0xFF3E1605), Color(0xFF552715), Color(0xFFFFDACB),
+                    Color(0xFFE2BE86), Color(0xFF3F3014), Color(0xFFFFE7C6),
+                    CalmMintDark, CalmMintContainerDark, CalmOnMintContainerDark,
                 )
             } else {
                 PaletteTokens(
-                    Color(0xFFC85A32), Color(0xFFFFFFFF), Color(0xFFFFDDD0), Color(0xFF461603),
-                    Color(0xFFA0641B), Color(0xFFFCE7C5), Color(0xFF3F2303),
-                    Color(0xFF1C7573), Color(0xFFC9EFED), Color(0xFF043332),
+                    Color(0xFFB84E27), Color.White, Color(0xFFFCE0D5), Color(0xFF421504),
+                    Color(0xFF915B19), Color(0xFFFAEBCC), Color(0xFF3A2002),
+                    CalmMintLight, CalmMintContainerLight, CalmOnMintContainerLight,
                 )
             }
             AccentPalette.LAVENDER -> if (isDark || isAmoled) {
                 PaletteTokens(
-                    Color(0xFFCBBFFF), Color(0xFF341E72), Color(0xFF4B338C), Color(0xFFE6DEFF),
-                    Color(0xFFA8C6FF), Color(0xFF1E3E72), Color(0xFFD9E6FF),
-                    Color(0xFFFFB1C8), Color(0xFF66243B), Color(0xFFFFD8E4),
+                    Color(0xFFC5B9F5), Color(0xFF281759), Color(0xFF392B68), Color(0xFFE6DEFF),
+                    Color(0xFF9EB9E8), Color(0xFF1C2E4F), Color(0xFFDCE7FB),
+                    CalmMintDark, CalmMintContainerDark, CalmOnMintContainerDark,
                 )
             } else {
                 PaletteTokens(
-                    Color(0xFF6750A4), Color(0xFFFFFFFF), Color(0xFFE8DEFF), Color(0xFF210E59),
-                    Color(0xFF3C639F), Color(0xFFD7E5FF), Color(0xFF0F2B57),
-                    Color(0xFFA13F61), Color(0xFFFFDAE6), Color(0xFF470B23),
+                    Color(0xFF5F4899), Color.White, Color(0xFFEAE2FC), Color(0xFF1F0E4F),
+                    Color(0xFF3A5C92), Color(0xFFDCE6F7), Color(0xFF0F264A),
+                    CalmMintLight, CalmMintContainerLight, CalmOnMintContainerLight,
                 )
             }
             AccentPalette.HOLIDAY -> if (isDark || isAmoled) {
                 PaletteTokens(
-                    Color(0xFFFF93A3), Color(0xFF5A0E1E), Color(0xFF7B2135), Color(0xFFFFDCE1),
-                    Color(0xFF79E0BC), Color(0xFF0F4C39), Color(0xFFC4FAE5),
-                    Color(0xFFF4C86A), Color(0xFF503A07), Color(0xFFFFEAB9),
+                    Color(0xFFF298A6), Color(0xFF440B16), Color(0xFF5E1E2B), Color(0xFFFFDEE3),
+                    CalmMintDark, CalmMintContainerDark, CalmOnMintContainerDark,
+                    CalmWarningDark, CalmWarningContainerDark, CalmOnWarningContainerDark,
                 )
             } else {
                 PaletteTokens(
-                    Color(0xFFC93B52), Color(0xFFFFFFFF), Color(0xFFFFDFE3), Color(0xFF4D0B18),
-                    Color(0xFF1E6B56), Color(0xFFD2F1E1), Color(0xFF063326),
-                    Color(0xFFB97D14), Color(0xFFFDF0CE), Color(0xFF3E2600),
+                    Color(0xFFB8354B), Color.White, Color(0xFFFCE0E4), Color(0xFF450914),
+                    CalmMintLight, CalmMintContainerLight, CalmOnMintContainerLight,
+                    CalmWarningLight, CalmWarningContainerLight, CalmOnWarningContainerLight,
                 )
             }
         }
@@ -160,7 +161,7 @@ private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: 
             secondaryContainer = secondaryContainer,
             onSecondaryContainer = onSecondaryContainer,
             tertiary = tertiary,
-            onTertiary = onPrimary,
+            onTertiary = Color(0xFF2E2004),
             tertiaryContainer = tertiaryContainer,
             onTertiaryContainer = onTertiaryContainer,
             background = bg,
@@ -173,13 +174,13 @@ private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: 
             surfaceContainerLow = surfaceContainerLow,
             surfaceContainer = surfaceContainer,
             surfaceContainerHigh = surfaceContainerHigh,
-            surfaceContainerHighest = surfaceVariant,
+            surfaceContainerHighest = Color(0xFF1B342E),
             outline = outline,
             outlineVariant = outlineVariant,
-            error = Color(0xFFFF8A80),
-            onError = Color(0xFF4C0806),
-            errorContainer = Color(0xFF6D1916),
-            onErrorContainer = Color(0xFFFFDAD6),
+            error = CalmErrorDark,
+            onError = CalmOnErrorDark,
+            errorContainer = CalmErrorContainerDark,
+            onErrorContainer = CalmOnErrorContainerDark,
         )
     } else {
         lightColorScheme(
@@ -205,13 +206,13 @@ private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: 
             surfaceContainerLow = surfaceContainerLow,
             surfaceContainer = surfaceContainer,
             surfaceContainerHigh = surfaceContainerHigh,
-            surfaceContainerHighest = surfaceVariant,
+            surfaceContainerHighest = Color(0xFFDCE7E3),
             outline = outline,
             outlineVariant = outlineVariant,
-            error = Color(0xFFC62828),
-            onError = Color.White,
-            errorContainer = Color(0xFFFFE1DF),
-            onErrorContainer = Color(0xFF510605),
+            error = CalmErrorLight,
+            onError = CalmOnErrorLight,
+            errorContainer = CalmErrorContainerLight,
+            onErrorContainer = CalmOnErrorContainerLight,
         )
     }
 }
@@ -230,43 +231,45 @@ private data class PaletteTokens(
 )
 
 private fun buildSemanticColors(isDark: Boolean, isAmoled: Boolean): SemanticColors {
+    // Held is intentionally calm & neutral (information, not a reward/achievement).
+    // Mint = interactive/active, Amber = warning, Red = error (on ColorScheme).
     return if (isDark || isAmoled) {
         SemanticColors(
-            allowed = Color(0xFF5AD9A6),
-            allowedContainer = Color(0xFF0E3B2C),
-            onAllowedContainer = Color(0xFFBAF5DC),
-            held = Color(0xFF6AD0E5),
-            heldContainer = Color(0xFF0E3742),
-            onHeldContainer = Color(0xFFC4F1FA),
-            warning = Color(0xFFFFC15E),
-            warningContainer = Color(0xFF473108),
-            onWarningContainer = Color(0xFFFFE5B4),
-            exception = Color(0xFFA7B4FF),
-            exceptionContainer = Color(0xFF232B5E),
-            onExceptionContainer = Color(0xFFDDE2FF),
+            allowed = CalmMintDark,
+            allowedContainer = CalmMintContainerDark,
+            onAllowedContainer = CalmOnMintContainerDark,
+            held = Color(0xFFA7B8B2),
+            heldContainer = if (isAmoled) Color(0xFF12211D) else Color(0xFF142A25),
+            onHeldContainer = Color(0xFFE6EFEC),
+            warning = CalmWarningDark,
+            warningContainer = CalmWarningContainerDark,
+            onWarningContainer = CalmOnWarningContainerDark,
+            exception = Color(0xFF8CCBD6),
+            exceptionContainer = Color(0xFF123036),
+            onExceptionContainer = Color(0xFFCDECEF),
         )
     } else {
         SemanticColors(
-            allowed = Color(0xFF0E7C5F),
-            allowedContainer = Color(0xFFD5F3E8),
-            onAllowedContainer = Color(0xFF063A2C),
-            held = Color(0xFF0F6B7E),
-            heldContainer = Color(0xFFD2ECF2),
-            onHeldContainer = Color(0xFF06343E),
-            warning = Color(0xFFB45309),
-            warningContainer = Color(0xFFFEF3C7),
-            onWarningContainer = Color(0xFF5A2A03),
-            exception = Color(0xFF4338CA),
-            exceptionContainer = Color(0xFFE0E7FF),
-            onExceptionContainer = Color(0xFF1E1B4B),
+            allowed = CalmMintLight,
+            allowedContainer = CalmMintContainerLight,
+            onAllowedContainer = CalmOnMintContainerLight,
+            held = Color(0xFF3E5650),
+            heldContainer = Color(0xFFE5EFEC),
+            onHeldContainer = Color(0xFF1A302A),
+            warning = CalmWarningLight,
+            warningContainer = CalmWarningContainerLight,
+            onWarningContainer = CalmOnWarningContainerLight,
+            exception = Color(0xFF216270),
+            exceptionContainer = Color(0xFFDAEFF3),
+            onExceptionContainer = Color(0xFF0B313A),
         )
     }
 }
 
 @Composable
 fun NotiCapTheme(
-    themeMode: ThemeMode = ThemeMode.LIGHT,
-    accentPalette: AccentPalette = AccentPalette.HOLIDAY,
+    themeMode: ThemeMode = ThemeMode.DARK,
+    accentPalette: AccentPalette = AccentPalette.OCEAN,
     fontStyle: AppFontStyle = AppFontStyle.DEFAULT,
     appLanguage: AppLanguage = AppLanguage.ENGLISH,
     content: @Composable () -> Unit,

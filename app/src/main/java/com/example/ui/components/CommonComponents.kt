@@ -168,34 +168,80 @@ fun ModePill(mode: AppMode, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun AllowanceDots(
+    used: Int,
+    limit: Int,
+    activeColor: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    modifier: Modifier = Modifier,
+) {
+    val safeLimit = limit.coerceIn(1, 5)
+    val safeUsed = used.coerceIn(0, safeLimit)
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(safeLimit) { idx ->
+            val filled = idx < safeUsed
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (filled) activeColor else Color.Transparent)
+                    .then(
+                        if (!filled) {
+                            Modifier.background(trackColor.copy(alpha = 0.45f))
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
 fun SectionHeader(
     title: String,
     subtitle: String? = null,
+    showWavyAccent: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (subtitle != null) {
-                Spacer(modifier = Modifier.height(2.dp))
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                if (subtitle != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (trailing != null) {
+                trailing()
             }
         }
-        if (trailing != null) {
-            trailing()
+        if (showWavyAccent) {
+            Spacer(modifier = Modifier.height(4.dp))
+            ExpressiveWavyDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                amplitude = 1.6.dp,
+                wavelength = 24.dp,
+                strokeWidth = 1.25.dp,
+            )
         }
     }
 }
@@ -209,10 +255,17 @@ fun NotiCapBottomBar(
     onSelectTab: (MainTab) -> Unit,
 ) {
     val strings = com.example.util.LocalAppStrings.current
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp,
-    ) {
+    Column {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        )
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+        ) {
         MainTab.entries.forEach { tab ->
             val selected = tab == currentTab
             val icon = when (tab) {
@@ -282,6 +335,7 @@ fun NotiCapBottomBar(
                 ),
             )
         }
+    }
     }
 }
 
@@ -446,31 +500,44 @@ fun FloatingToastPill(
 fun EmptyStateCard(
     title: String,
     subtitle: String,
+    useMascotArt: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(62.dp)
-                    .clip(ScallopedCookieShape(lobes = 10, depthFraction = 0.06f))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.NotificationsOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(28.dp),
+            if (useMascotArt) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(com.example.R.drawable.img_noticap_normal_1798201667065),
+                    contentDescription = "NotiCap calm bell illustration",
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(20.dp)),
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.NotificationsOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(

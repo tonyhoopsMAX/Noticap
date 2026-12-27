@@ -173,7 +173,7 @@ fun OnboardingScreen(
                             icon = Icons.Outlined.Security,
                             title = "Allow Notification Access",
                             description = "This single permission lets NotiCap enforce your daily app caps and move extra alerts into your private Held inbox.",
-                            statusNote = "100% on-device. NotiCap never uploads notification contents, contacts, or rules anywhere.",
+                            statusNote = "On-device by default. NotiCap never uploads notification contents, contacts, or rules anywhere.",
                             tip = "Tap below, pick NotiCap, and turn ON Notification access.",
                             isDone = checklist.notificationAccess,
                             buttonLabel = if (checklist.notificationAccess) "Access enabled" else "Enable Notification Access",

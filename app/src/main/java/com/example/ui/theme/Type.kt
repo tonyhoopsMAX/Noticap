@@ -75,18 +75,23 @@ enum class AppFontStyle(
     val displayFamily: FontFamily,
     val bodyFamily: FontFamily,
 ) {
-    DEFAULT("Default", SpaceGrotesk, PlusJakartaSans),
+    DEFAULT("Calm Sans", FontFamily.SansSerif, FontFamily.SansSerif),
+    PLUS_JAKARTA("Jakarta", PlusJakartaSans, PlusJakartaSans),
     OUTFIT("Outfit", Outfit, Outfit),
-    BRICOLAGE("Bricolage", BricolageGrotesque, DmSans),
     DM_SANS("DM Sans", DmSans, DmSans),
-    PLAYFAIR("Playfair", PlayfairDisplay, DmSans),
+    BRICOLAGE("Bricolage", BricolageGrotesque, DmSans),
     NUNITO("Nunito", Nunito, Nunito),
+    PLAYFAIR("Playfair", PlayfairDisplay, DmSans),
     SYNE("Syne", Syne, PlusJakartaSans),
     SYSTEM("Device", FontFamily.SansSerif, FontFamily.SansSerif),
 }
 
 fun buildTypography(fontStyle: AppFontStyle = AppFontStyle.DEFAULT): Typography {
-    val mono = if (fontStyle == AppFontStyle.SYSTEM) FontFamily.Monospace else JetBrainsMono
+    val mono = if (fontStyle == AppFontStyle.SYSTEM || fontStyle == AppFontStyle.DEFAULT) {
+        FontFamily.SansSerif
+    } else {
+        JetBrainsMono
+    }
     return buildTypographyFor(
         display = fontStyle.displayFamily,
         body = fontStyle.bodyFamily,
@@ -94,6 +99,15 @@ fun buildTypography(fontStyle: AppFontStyle = AppFontStyle.DEFAULT): Typography 
     )
 }
 
+/**
+ * Calm Control type scale:
+ * - Hero statistic: 42sp SemiBold with tabular numerals
+ * - Screen title: 28sp SemiBold
+ * - Section title: 18–20sp SemiBold
+ * - Body: 16sp Regular
+ * - Supporting text: 14sp minimum (readable, zero tiny microcopy)
+ * - Sentence case everywhere
+ */
 private fun buildTypographyFor(
     display: FontFamily,
     body: FontFamily,
@@ -101,23 +115,25 @@ private fun buildTypographyFor(
 ): Typography = Typography(
     displayLarge = TextStyle(
         fontFamily = display,
-        fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
-        lineHeight = 46.sp,
-        letterSpacing = (-1.0).sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 42.sp,
+        lineHeight = 48.sp,
+        letterSpacing = (-0.8).sp,
+        fontFeatureSettings = "tnum",
     ),
     displayMedium = TextStyle(
         fontFamily = display,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
         letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum",
     ),
     headlineLarge = TextStyle(
         fontFamily = display,
-        fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-0.3).sp,
     ),
     headlineMedium = TextStyle(
@@ -125,18 +141,19 @@ private fun buildTypographyFor(
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
+        fontFeatureSettings = "tnum",
     ),
     headlineSmall = TextStyle(
         fontFamily = display,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = body,
+        fontFamily = display,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
     ),
     titleMedium = TextStyle(
         fontFamily = body,
@@ -146,15 +163,15 @@ private fun buildTypographyFor(
     ),
     titleSmall = TextStyle(
         fontFamily = body,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 15.sp,
         lineHeight = 20.sp,
     ),
     bodyLarge = TextStyle(
         fontFamily = body,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = body,
@@ -165,31 +182,34 @@ private fun buildTypographyFor(
     bodySmall = TextStyle(
         fontFamily = body,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = body,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
+        fontFeatureSettings = "tnum",
     ),
     labelMedium = TextStyle(
         fontFamily = mono,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontFeatureSettings = "tnum",
     ),
     labelSmall = TextStyle(
         fontFamily = mono,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontFeatureSettings = "tnum",
     ),
 )
 
 val Typography = buildTypographyFor(
-    display = SpaceGrotesk,
-    body = PlusJakartaSans,
-    mono = JetBrainsMono,
+    display = FontFamily.SansSerif,
+    body = FontFamily.SansSerif,
+    mono = FontFamily.SansSerif,
 )

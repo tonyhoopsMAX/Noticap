@@ -50,7 +50,7 @@ enum class ConfidenceLevel(val label: String) {
 
 enum class AppsFilter(val label: String) {
     ALL("All"),
-    LIMITED("Limited"),
+    LIMITED("Capped"),
     AUTO("Auto"),
     UNLIMITED("Unlimited"),
 }
@@ -382,7 +382,7 @@ data class NotiCapUiState(
     val simulatedDay: Int = 1,
     val globalDefaultLimit: Int = 3,
     val globalDefaultWindow: LimitWindow = LimitWindow.DAY,
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val accentPalette: AccentPalette = AccentPalette.OCEAN,
     val autoEventThemeEnabled: Boolean = true,
     val festivalPreviewMode: FestivalPreviewMode = FestivalPreviewMode.AUTO,

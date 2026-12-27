@@ -60,7 +60,7 @@ fun segmentedPositionFor(index: Int, totalCount: Int): SegmentedPosition = when 
 
 fun segmentedShape(
     position: SegmentedPosition,
-    outer: Dp = 24.dp,
+    outer: Dp = 20.dp,
     inner: Dp = 6.dp,
 ): Shape = when (position) {
     SegmentedPosition.SINGLE -> RoundedCornerShape(outer)
@@ -84,25 +84,37 @@ fun ExpressiveSectionLabel(
     title: String,
     modifier: Modifier = Modifier,
     trailing: String? = null,
+    showWavyAccent: Boolean = false,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        if (!trailing.isNullOrBlank()) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = trailing,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!trailing.isNullOrBlank()) {
+                Text(
+                    text = trailing,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (showWavyAccent) {
+            Spacer(modifier = Modifier.height(2.dp))
+            ExpressiveWavyDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                amplitude = 1.6.dp,
+                wavelength = 24.dp,
+                strokeWidth = 1.25.dp,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
     }
@@ -114,8 +126,8 @@ fun ExpressiveSettingRow(
     title: String,
     subtitle: String,
     position: SegmentedPosition = SegmentedPosition.SINGLE,
-    iconBg: Color = MaterialTheme.colorScheme.primaryContainer,
-    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -130,25 +142,25 @@ fun ExpressiveSettingRow(
     Surface(
         shape = segmentedShape(position),
         color = containerColor,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.62f)
+            .alpha(if (enabled) 1f else 0.6f)
             .clip(segmentedShape(position))
             .clickable(enabled = enabled, onClick = onClick),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 66.dp)
+                .heightIn(min = 64.dp)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(wobbleShape(14.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(iconBg),
                 contentAlignment = Alignment.Center,
             ) {
@@ -156,7 +168,7 @@ fun ExpressiveSettingRow(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -164,13 +176,13 @@ fun ExpressiveSettingRow(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     color = titleColor,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = subtitleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -178,7 +190,7 @@ fun ExpressiveSettingRow(
             }
             if (!badgeText.isNullOrBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = badgeBg,
                 ) {
                     Text(
@@ -187,7 +199,7 @@ fun ExpressiveSettingRow(
                         color = badgeFg,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -196,7 +208,7 @@ fun ExpressiveSettingRow(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
@@ -211,8 +223,8 @@ fun ExpressiveSettingSwitchRow(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     position: SegmentedPosition = SegmentedPosition.SINGLE,
-    iconBg: Color = MaterialTheme.colorScheme.primaryContainer,
-    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    iconBg: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     badgeText: String? = null,
     enabled: Boolean = true,
@@ -223,10 +235,10 @@ fun ExpressiveSettingSwitchRow(
     Surface(
         shape = segmentedShape(position),
         color = containerColor,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.62f)
+            .alpha(if (enabled) 1f else 0.6f)
             .clip(segmentedShape(position))
             .clickable(enabled = enabled) {
                 if (onRowClick != null) {
@@ -239,15 +251,15 @@ fun ExpressiveSettingSwitchRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 66.dp)
+                .heightIn(min = 64.dp)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(wobbleShape(14.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(iconBg),
                 contentAlignment = Alignment.Center,
             ) {
@@ -255,7 +267,7 @@ fun ExpressiveSettingSwitchRow(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -267,14 +279,14 @@ fun ExpressiveSettingSwitchRow(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (!badgeText.isNullOrBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
                             Text(
                                 text = badgeText,
@@ -290,7 +302,7 @@ fun ExpressiveSettingSwitchRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -307,7 +319,7 @@ fun ExpressiveSettingSwitchRow(
 }
 
 /**
- * Modern borderless Material 3 docked pill search bar (replaces dated OutlinedTextField search boxes).
+ * Calm Control docked search field with 14dp corners and crisp hairline outline.
  */
 @Composable
 fun ExpressiveSearchPill(
@@ -317,16 +329,17 @@ fun ExpressiveSearchPill(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp),
+            .heightIn(min = 50.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

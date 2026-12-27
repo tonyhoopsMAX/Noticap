@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PushPin
@@ -37,10 +39,14 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,19 +81,26 @@ import com.example.service.NotiCapListenerService
 import com.example.ui.components.AppIconBadge
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ExpressiveSearchPill
+import com.example.ui.components.ExpressiveSectionLabel
 import com.example.ui.components.HeldOpenWithSheet
 import com.example.ui.components.LocalCalmMode
 import com.example.ui.components.PermissionAlertBanner
 import com.example.ui.components.SegmentedPosition
 import com.example.ui.components.segmentedPositionFor
 import com.example.ui.components.segmentedShape
-import com.example.ui.components.wobbleShape
 import com.example.ui.theme.LocalSemanticColors
 import com.example.util.BiometricLockHelper
 import com.example.util.LocalAppStrings
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+private data class HeldDateSection(
+    val key: String,
+    val title: String,
+    val appGroups: Map<String, List<HeldNotification>>,
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -124,14 +137,19 @@ fun HeldScreen(
 
     if (state.inboxLockEnabled && !state.inboxUnlockedInSession) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth().testTag("inbox_biometric_lock_card"),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("inbox_biometric_lock_card"),
             ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
@@ -140,21 +158,21 @@ fun HeldScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(56.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Lock,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(30.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp),
                         )
                     }
                     Text(
-                        text = "Held Inbox is locked",
-                        style = MaterialTheme.typography.headlineSmall,
+                        text = "Held inbox is locked",
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
@@ -170,10 +188,13 @@ fun HeldScreen(
                                 onFailure = onLockError,
                             )
                         },
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("unlock_inbox_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("unlock_inbox_button"),
                     ) {
-                        Text("Unlock Held Inbox")
+                        Text("Unlock Held inbox")
                     }
                 }
             }
@@ -184,8 +205,11 @@ fun HeldScreen(
     var searchQuery by remember { mutableStateOf("") }
     var heldFilter by remember { mutableStateOf(HeldFilter.ALL) }
     var selectedAppFilter by remember { mutableStateOf<String?>(null) }
-    val collapsedApps = remember { mutableStateListOf<String>() }
+    val collapsedGroups = remember { mutableStateListOf<String>() }
     var selectedNotificationId by remember { mutableStateOf<String?>(null) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var showClearAllConfirm by remember { mutableStateOf(false) }
+
     val selectedNotification = selectedNotificationId?.let { id ->
         state.heldNotifications.find { it.id == id }
     }
@@ -221,19 +245,45 @@ fun HeldScreen(
             matchesApp && matchesTabFilter && matchesQuery
         }
     }
-    val grouped = remember(filtered) {
-        filtered.groupBy { it.appId }
+
+    val dateSections = remember(filtered) {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val startOfToday = cal.timeInMillis
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+        val startOfYesterday = cal.timeInMillis
+
+        val todayItems = filtered.filter { it.timestampMs >= startOfToday }
+        val yesterdayItems = filtered.filter { it.timestampMs in startOfYesterday until startOfToday }
+        val earlierItems = filtered.filter { it.timestampMs < startOfYesterday }
+
+        buildList {
+            if (todayItems.isNotEmpty()) {
+                add(HeldDateSection("today", "Today", todayItems.groupBy { it.appId }))
+            }
+            if (yesterdayItems.isNotEmpty()) {
+                add(HeldDateSection("yesterday", "Yesterday", yesterdayItems.groupBy { it.appId }))
+            }
+            if (earlierItems.isNotEmpty()) {
+                add(HeldDateSection("earlier", "Earlier", earlierItems.groupBy { it.appId }))
+            }
+        }
     }
+
     val unreadCount = remember(state.heldNotifications) {
         state.heldNotifications.count { !it.isRead }
     }
+    val hasActiveFilter = searchQuery.isNotBlank() || effectiveAppFilter != null || heldFilter != HeldFilter.ALL
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "held_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -251,40 +301,67 @@ fun HeldScreen(
                         text = if (state.heldNotifications.isEmpty()) {
                             "All caught up"
                         } else {
-                            "${state.totalHeldToday} stored quietly · $unreadCount unread"
+                            "${state.heldNotifications.size} stored · $unreadCount unread"
                         },
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (unreadCount > 0) {
-                    IconButton(
-                        onClick = onMarkAllRead,
-                        modifier = Modifier.testTag("held_mark_all_read_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DoneAll,
-                            contentDescription = "Mark all read",
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
                 if (state.heldNotifications.isNotEmpty()) {
-                    FilledTonalButton(
-                        onClick = {
-                            if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onClearAll()
-                        },
-                        shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("held_clear_all_button"),
-                    ) {
-                        Icon(Icons.Outlined.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = strings.clearAll, maxLines = 1, softWrap = false)
+                    Box {
+                        IconButton(
+                            onClick = { showOverflowMenu = true },
+                            modifier = Modifier.testTag("held_overflow_menu_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = "More inbox actions",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false },
+                        ) {
+                            if (unreadCount > 0) {
+                                DropdownMenuItem(
+                                    text = { Text("Mark all read") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.DoneAll,
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onMarkAllRead()
+                                    },
+                                    modifier = Modifier.testTag("held_mark_all_read_button"),
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = strings.clearAll,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteSweep,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                },
+                                onClick = {
+                                    showOverflowMenu = false
+                                    showClearAllConfirm = true
+                                },
+                                modifier = Modifier.testTag("held_clear_all_button"),
+                            )
+                        }
                     }
                 }
             }
@@ -293,8 +370,8 @@ fun HeldScreen(
         if (!state.listenerPermissionGranted) {
             item(key = "held_missing_listener") {
                 PermissionAlertBanner(
-                    title = "Not capturing alerts yet",
-                    reason = "NotiCap can't hold extra notifications here because Notification Access hasn't been enabled.",
+                    title = "Filtering stopped",
+                    reason = "Enable Notification Access so NotiCap can hold extra notifications here.",
                     actionLabel = "Enable Notification Access",
                     onAction = onFixService,
                 )
@@ -306,7 +383,7 @@ fun HeldScreen(
                 ExpressiveSearchPill(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
-                    placeholder = "Search sender, message, chat, or app",
+                    placeholder = "Search sender, message, or app",
                     modifier = Modifier.testTag("held_search_input"),
                 )
             }
@@ -353,132 +430,171 @@ fun HeldScreen(
             }
         }
 
-        if (grouped.isEmpty()) {
-            item {
+        if (dateSections.isEmpty()) {
+            item(key = "held_empty_state") {
                 EmptyStateCard(
-                    title = if (searchQuery.isNotBlank() || effectiveAppFilter != null || heldFilter != HeldFilter.ALL) {
-                        "No matching held alerts"
+                    title = if (hasActiveFilter) "No matching alerts" else "All quiet",
+                    subtitle = if (hasActiveFilter) {
+                        "Clear the search or filter to see all held notifications."
                     } else {
-                        "Nothing held right now"
+                        "Nothing has been held today."
                     },
-                    subtitle = if (searchQuery.isNotBlank() || effectiveAppFilter != null || heldFilter != HeldFilter.ALL) {
-                        "Try clearing the filter to see all held notifications."
-                    } else {
-                        "Notifications beyond each app's cap will collect silently here so nothing is ever lost."
-                    },
+                    useMascotArt = !hasActiveFilter,
                 )
             }
         } else {
-            grouped.forEach { (appId, notifications) ->
-                val app = appMap[appId]
-                val appName = app?.name ?: appId
-                val isCollapsed = appId in collapsedApps
-                item(key = "header_$appId") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateItem()
-                            .clip(wobbleShape(12.dp))
-                            .clickable {
-                                if (isCollapsed) collapsedApps.remove(appId) else collapsedApps.add(appId)
-                            }
-                            .padding(vertical = 4.dp, horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
+            dateSections.forEach { section ->
+                item(key = "date_header_${section.key}") {
+                    val sectionCount = section.appGroups.values.sumOf { it.size }
+                    ExpressiveSectionLabel(
+                        title = section.title,
+                        trailing = "$sectionCount held",
+                        showWavyAccent = true,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+
+                section.appGroups.forEach { (appId, notifications) ->
+                    val groupKey = "${section.key}_$appId"
+                    val app = appMap[appId]
+                    val appName = app?.name ?: appId
+                    val isCollapsed = groupKey in collapsedGroups
+
+                    item(key = "header_$groupKey") {
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    if (isCollapsed) collapsedGroups.remove(groupKey) else collapsedGroups.add(groupKey)
+                                }
+                                .padding(vertical = 4.dp, horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            if (app != null) {
-                                AppIconBadge(
-                                    iconKey = app.iconKey,
-                                    color = app.color,
-                                    size = 30.dp,
-                                    packageName = app.id,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                if (app != null) {
+                                    AppIconBadge(
+                                        iconKey = app.iconKey,
+                                        color = app.color,
+                                        size = 28.dp,
+                                        packageName = app.id,
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                }
+                                Text(
+                                    text = appName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                            }
-                            Text(
-                                text = appName,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(999.dp),
-                            ) {
                                 Text(
                                     text = "${notifications.size}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = {
+                                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onClearApp(appId, appName)
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("held_clear_app_$appId"),
+                                ) {
+                                    Text("Clear", maxLines = 1, softWrap = false)
+                                }
+                                Icon(
+                                    imageVector = if (isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                                    contentDescription = if (isCollapsed) "Expand $appName" else "Collapse $appName",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                onClick = {
-                                    if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onClearApp(appId, appName)
-                                },
-                                modifier = Modifier.testTag("held_clear_app_$appId"),
-                            ) {
-                                Text("Clear", maxLines = 1, softWrap = false)
-                            }
-                            Icon(
-                                imageVector = if (isCollapsed) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
-                                contentDescription = if (isCollapsed) "Expand $appName" else "Collapse $appName",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
-                }
-                if (!isCollapsed) {
-                    itemsIndexed(notifications, key = { _, n -> n.id }) { idx, notif ->
-                        val hasDirectIntent = remember(notif.id, notif.sbnKey, notif.appId, notif.sender) {
-                            NotiCapListenerService.getCachedIntent(
-                                eventId = notif.id.toLongOrNull(),
-                                sbnKey = notif.sbnKey,
-                                packageName = notif.appId,
-                                sender = notif.sender,
-                            ) != null
-                        }
-                        Column(modifier = Modifier.animateItem()) {
-                            SwipeableHeldCard(
-                                notification = notif,
-                                hasDirectIntent = hasDirectIntent,
-                                position = segmentedPositionFor(idx, notifications.size),
-                                onCardClick = { selectedNotificationId = notif.id },
-                                onQuickOpen = {
-                                    if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    if (hasDirectIntent) {
-                                        onOpenWithApp(notif.id, true, true, context)
-                                        true
-                                    } else {
-                                        selectedNotificationId = notif.id
-                                        false
-                                    }
-                                },
-                                onOpenWith = { selectedNotificationId = notif.id },
-                                onDelete = {
-                                    if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onDelete(notif.id)
-                                },
-                                onTogglePin = { onTogglePin(notif.id) },
-                                onSnooze1h = { onSnooze1h(notif.id) },
-                            )
-                            if (idx < notifications.lastIndex) {
-                                Spacer(modifier = Modifier.height(2.dp))
+
+                    if (!isCollapsed) {
+                        itemsIndexed(notifications, key = { _, n -> n.id }) { idx, notif ->
+                            val hasDirectIntent = remember(notif.id, notif.sbnKey, notif.appId, notif.sender) {
+                                NotiCapListenerService.getCachedIntent(
+                                    eventId = notif.id.toLongOrNull(),
+                                    sbnKey = notif.sbnKey,
+                                    packageName = notif.appId,
+                                    sender = notif.sender,
+                                ) != null
+                            }
+                            Column(modifier = Modifier.animateItem()) {
+                                SwipeableHeldCard(
+                                    notification = notif,
+                                    hasDirectIntent = hasDirectIntent,
+                                    position = segmentedPositionFor(idx, notifications.size),
+                                    onCardClick = { selectedNotificationId = notif.id },
+                                    onQuickOpen = {
+                                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (hasDirectIntent) {
+                                            onOpenWithApp(notif.id, true, true, context)
+                                            true
+                                        } else {
+                                            selectedNotificationId = notif.id
+                                            false
+                                        }
+                                    },
+                                    onDelete = {
+                                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onDelete(notif.id)
+                                    },
+                                    onTogglePin = { onTogglePin(notif.id) },
+                                    onSnooze1h = { onSnooze1h(notif.id) },
+                                )
+                                if (idx < notifications.lastIndex) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showClearAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearAllConfirm = false },
+            title = { Text("Clear all held alerts?") },
+            text = {
+                Text("This removes all ${state.heldNotifications.size} held notifications from your inbox. You can undo right after clearing.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearAllConfirm = false
+                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onClearAll()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                    modifier = Modifier.testTag("held_clear_all_confirm_button"),
+                ) {
+                    Text("Clear all")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllConfirm = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 
     if (selectedNotification != null) {
@@ -518,13 +634,12 @@ private fun SwipeableHeldCard(
     position: SegmentedPosition,
     onCardClick: () -> Unit,
     onQuickOpen: () -> Boolean,
-    onOpenWith: () -> Unit,
     onDelete: () -> Unit,
     onTogglePin: () -> Unit,
     onSnooze1h: () -> Unit,
 ) {
     val semantic = LocalSemanticColors.current
-    val cardShape = segmentedShape(position)
+    val cardShape = segmentedShape(position, outer = 20.dp, inner = 6.dp)
     var expandDuplicates by remember(notification.id) { mutableStateOf(false) }
 
     val dismissState = rememberSwipeToDismissBoxState(
@@ -567,20 +682,23 @@ private fun SwipeableHeldCard(
         Surface(
             shape = cardShape,
             color = if (notification.isPinned) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
-            tonalElevation = if (notification.isRead) 0.dp else 1.5.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            tonalElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(cardShape)
                 .clickable(onClick = onCardClick)
                 .testTag("held_card_${notification.id}"),
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -591,11 +709,11 @@ private fun SwipeableHeldCard(
                         if (!notification.isRead) {
                             Box(
                                 modifier = Modifier
-                                    .size(8.dp)
+                                    .size(7.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary),
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                         }
                         if (notification.isPinned) {
                             Icon(
@@ -609,30 +727,16 @@ private fun SwipeableHeldCard(
                         Text(
                             text = notification.sender,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = if (notification.isRead) FontWeight.Medium else FontWeight.Bold,
+                            fontWeight = if (notification.isRead) FontWeight.Medium else FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (hasDirectIntent) {
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Surface(
-                                color = semantic.allowedContainer,
-                                shape = RoundedCornerShape(999.dp),
-                            ) {
-                                Text(
-                                    text = "Live",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = semantic.onAllowedContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
                         if (notification.duplicateCount > 1) {
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
-                                color = semantic.heldContainer,
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 shape = RoundedCornerShape(999.dp),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
@@ -641,33 +745,32 @@ private fun SwipeableHeldCard(
                             ) {
                                 Text(
                                     text = "×${notification.duplicateCount}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = semantic.onHeldContainer,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
                             }
                         } else if (notification.bundledCount > 1) {
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
-                                color = semantic.heldContainer,
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 shape = RoundedCornerShape(999.dp),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                 ) {
                                     Icon(
                                         Icons.Rounded.Layers,
                                         contentDescription = null,
-                                        tint = semantic.onHeldContainer,
-                                        modifier = Modifier.size(11.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(12.dp),
                                     )
-                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "${notification.bundledCount}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = semantic.onHeldContainer,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -677,75 +780,69 @@ private fun SwipeableHeldCard(
                             Icon(
                                 imageVector = Icons.Outlined.Snooze,
                                 contentDescription = "Snoozed",
-                                tint = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp),
                             )
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = notification.timestampLabel,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = notification.preview,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 8.dp),
                 )
-
-                if (!notification.holdReason.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = notification.holdReason,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
 
                 AnimatedVisibility(visible = expandDuplicates && notification.duplicateTimestamps.isNotEmpty()) {
                     val fmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
                     Column(
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 8.dp, end = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         notification.duplicateTimestamps.reversed().take(6).forEachIndexed { i, ts ->
                             Text(
-                                text = "  • Repeat #${notification.duplicateCount - i} at ${fmt.format(Date(ts))}",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = "Repeat #${notification.duplicateCount - i} at ${fmt.format(Date(ts))}",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(end = 8.dp),
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     TextButton(
-                        onClick = {
-                            if (hasDirectIntent) onQuickOpen() else onOpenWith()
-                        },
-                        modifier = Modifier.testTag("held_open_${notification.id}"),
+                        onClick = onCardClick,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("held_open_${notification.id}"),
                     ) {
                         Icon(
                             imageVector = if (hasDirectIntent) Icons.Outlined.NotificationsActive else Icons.Outlined.OpenInNew,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (hasDirectIntent) "Open & why" else "Read & why",
+                            text = if (hasDirectIntent) "Open" else "Details",
                             maxLines = 1,
                             softWrap = false,
                         )
@@ -757,9 +854,9 @@ private fun SwipeableHeldCard(
                         ) {
                             Icon(
                                 imageVector = if (notification.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                                contentDescription = if (notification.isPinned) "Unpin" else "Pin important",
+                                contentDescription = if (notification.isPinned) "Unpin" else "Pin",
                                 tint = if (notification.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         IconButton(
@@ -769,8 +866,8 @@ private fun SwipeableHeldCard(
                             Icon(
                                 imageVector = Icons.Outlined.Snooze,
                                 contentDescription = "Snooze 1 hour",
-                                tint = if (notification.isSnoozed) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp),
+                                tint = if (notification.isSnoozed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         IconButton(
@@ -780,8 +877,8 @@ private fun SwipeableHeldCard(
                             Icon(
                                 Icons.Outlined.DeleteOutline,
                                 contentDescription = "Delete alert from ${notification.sender}",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(19.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
