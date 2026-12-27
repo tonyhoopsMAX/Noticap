@@ -69,7 +69,6 @@ import com.example.ui.components.segmentedPositionFor
 import com.example.ui.components.segmentedShape
 import com.example.ui.theme.LocalSemanticColors
 import com.example.util.DeviceIntegration
-import com.example.util.FocusAndStreakManager
 
 @Composable
 fun HomeScreen(
@@ -114,7 +113,6 @@ fun HomeScreen(
         !state.serviceRunning -> "Filtering stopped · listener idle"
         !state.masterEnabled -> "Filtering paused"
         state.focusSecondsRemaining > 0 -> "Filtering on · Focus active"
-        state.recurringFocusActiveNow -> "Filtering on · Scheduled Focus"
         else -> "Filtering on"
     }
     val statusColor = when {
@@ -132,7 +130,7 @@ fun HomeScreen(
         item(key = "home_header") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "NotiCap",
+                    text = "NotiCap Lite",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -328,15 +326,10 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = when {
-                                    state.focusSecondsRemaining > 0 ->
-                                        "Designed to let calls, alarms, VIPs and detected OTPs through"
-                                    state.recurringFocusEnabled -> {
-                                        val s = FocusAndStreakManager.formatMinutesOfDay(state.recurringFocusStartMinutes)
-                                        val e = FocusAndStreakManager.formatMinutesOfDay(state.recurringFocusEndMinutes)
-                                        "Weekday schedule: $s – $e"
-                                    }
-                                    else -> "Hold non-essential alerts temporarily"
+                                text = if (state.focusSecondsRemaining > 0) {
+                                    "Designed to let calls, alarms, VIPs and detected OTPs through"
+                                } else {
+                                    "Hold non-essential alerts temporarily"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -461,46 +454,6 @@ fun HomeScreen(
                             app = app,
                             position = segmentedPositionFor(idx, noisiestApps.size),
                             onClick = { onOpenAppDetail(app.id) },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Pending Auto Suggestions (quiet callout only when present)
-        if (state.pendingSuggestionsCount > 0) {
-            item(key = "home_suggestions_banner") {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClick = onOpenInsights),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "${state.pendingSuggestionsCount} suggested cap adjustments in Insights",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Open Insights",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }

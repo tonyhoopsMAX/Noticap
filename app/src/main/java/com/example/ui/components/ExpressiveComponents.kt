@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -37,6 +38,11 @@ import kotlin.math.sin
  * When true (Calm Mode), springs, bouncy press animations, and decorative waves settle softly.
  */
 val LocalCalmMode = staticCompositionLocalOf { false }
+
+/**
+ * Clean rounded shape helper retained for shared components (flat corners for Calm Control & Lite performance).
+ */
+fun wobbleShape(corners: Dp): Shape = RoundedCornerShape(corners)
 
 class ScallopedCookieShape(
     private val lobes: Int = 8,

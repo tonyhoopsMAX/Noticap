@@ -89,7 +89,6 @@ import com.example.ui.components.SegmentedPosition
 import com.example.ui.components.segmentedPositionFor
 import com.example.ui.components.segmentedShape
 import com.example.ui.theme.LocalSemanticColors
-import com.example.util.BiometricLockHelper
 import com.example.util.LocalAppStrings
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -126,81 +125,12 @@ fun HeldScreen(
     onResume30mForApp: (String) -> Unit = {},
     onRaiseCapForApp: (String) -> Unit = {},
     onCapChannel: (pkg: String, channelName: String, limit: Int, window: LimitWindow, mode: AppMode) -> Unit = { _, _, _, _, _ -> },
-    onUnlockInbox: () -> Unit = {},
-    onLockError: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val calmMode = LocalCalmMode.current
     val appMap = remember(state.apps) { state.apps.associateBy { it.id } }
     val strings = LocalAppStrings.current
-
-    if (state.inboxLockEnabled && !state.inboxUnlockedInSession) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                tonalElevation = 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("inbox_biometric_lock_card"),
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Lock,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                    Text(
-                        text = "Held inbox is locked",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Verify with your fingerprint, face, or screen lock to read held messages.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(
-                        onClick = {
-                            BiometricLockHelper.authenticate(
-                                context = context,
-                                onSuccess = onUnlockInbox,
-                                onFailure = onLockError,
-                            )
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("unlock_inbox_button"),
-                    ) {
-                        Text("Unlock Held inbox")
-                    }
-                }
-            }
-        }
-        return
-    }
 
     var searchQuery by remember { mutableStateOf("") }
     var heldFilter by remember { mutableStateOf(HeldFilter.ALL) }

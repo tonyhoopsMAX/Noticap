@@ -13,7 +13,6 @@ import com.example.data.ConfidenceLevel
 import com.example.data.LimitWindow
 import com.example.data.OverflowAction
 import com.example.data.SuggestionState
-import com.example.util.FocusAndStreakManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -211,8 +210,7 @@ class NotiCapRepository(private val context: Context) {
             val hour = nowCal.get(Calendar.HOUR_OF_DAY)
             val inQuiet = rule.quietEnabled && isHourInQuiet(hour, rule.quietStartHour, rule.quietEndHour)
             val inManualFocus = prefs.focusEndTimeMs > timestampMs
-            val inRecurringFocus = FocusAndStreakManager.isRecurringFocusActive(prefs, timestampMs)
-            val inFocus = inManualFocus || inRecurringFocus
+            val inFocus = inManualFocus
 
             val withinCap: Boolean
             val resolvedReasonIfHeld: String
@@ -235,7 +233,6 @@ class NotiCapRepository(private val context: Context) {
                 }
                 resolvedReasonIfHeld = when {
                     inManualFocus -> "Held because Focus Mode was active at $formattedTime"
-                    inRecurringFocus -> "Held because Recurring Focus schedule was active at $formattedTime"
                     inQuiet -> "Held because ${rule.appName} was in Quiet Hours (${rule.quietStartHour}:00–${rule.quietEndHour}:00) at $formattedTime"
                     chanMode == AppMode.FIRST_THEN_HOLD ->
                         "Held repeat from '${matchedChannelCap.channelName}' in ${rule.appName} (1st Only / ${chanWindow.shortLabel}) at $formattedTime"
@@ -257,7 +254,6 @@ class NotiCapRepository(private val context: Context) {
                 }
                 resolvedReasonIfHeld = when {
                     inManualFocus -> "Held because Focus Mode was active at $formattedTime"
-                    inRecurringFocus -> "Held because Recurring Focus schedule was active at $formattedTime"
                     inQuiet -> "Held because ${rule.appName} was in Quiet Hours (${rule.quietStartHour}:00–${rule.quietEndHour}:00) at $formattedTime"
                     appMode == AppMode.FIRST_THEN_HOLD ->
                         "Held repeat from '${targetKey.ifBlank { rule.appName }}' after the 1st alert passed at $formattedTime"
@@ -736,18 +732,9 @@ class NotiCapRepository(private val context: Context) {
                 put("globalDefaultLimit", prefs.globalDefaultLimit)
                 put("globalDefaultWindow", prefs.globalDefaultWindow.name)
                 put("themeMode", prefs.themeMode.name)
-                put("accentPalette", prefs.accentPalette.name)
                 put("hyperOsProfile", prefs.hyperOsProfile.name)
-                put("autoLearningEnabled", prefs.autoLearningEnabled)
-                put("learningPeriodDays", prefs.learningPeriodDays)
-                put("digestEnabled", prefs.digestEnabled)
-                put("digestTimesCsv", prefs.digestTimesCsv)
                 put("autoPurgeDays", prefs.autoPurgeDays)
                 put("repeatBreakthroughEnabled", prefs.repeatBreakthroughEnabled)
-                put("recurringFocusEnabled", prefs.recurringFocusEnabled)
-                put("recurringFocusDaysCsv", prefs.recurringFocusDaysCsv)
-                put("recurringFocusStartMinutes", prefs.recurringFocusStartMinutes)
-                put("recurringFocusEndMinutes", prefs.recurringFocusEndMinutes)
                 put("calmModeEnabled", prefs.calmModeEnabled)
             },
         )
@@ -799,27 +786,14 @@ class NotiCapRepository(private val context: Context) {
                     s.optInt("globalDefaultLimit", 3).coerceIn(0, 100),
                     LimitWindow.entries.firstOrNull { it.name == s.optString("globalDefaultWindow") } ?: LimitWindow.DAY,
                 )
-                ed.setAutoLearning(s.optBoolean("autoLearningEnabled", true))
-                ed.setLearningPeriodDays(s.optInt("learningPeriodDays", 7))
-                if (s.has("digestEnabled")) {
-                    ed.setDigestConfig(s.optBoolean("digestEnabled", false), s.optString("digestTimesCsv", "13:00,18:00"))
-                }
                 if (s.has("autoPurgeDays")) {
                     ed.setAutoPurgeDays(s.optInt("autoPurgeDays", 0))
                 }
                 if (s.has("repeatBreakthroughEnabled")) {
                     ed.setRepeatBreakthroughEnabled(s.optBoolean("repeatBreakthroughEnabled", true))
                 }
-                if (s.has("recurringFocusEnabled")) {
-                    ed.setRecurringFocusConfig(
-                        s.optBoolean("recurringFocusEnabled", false),
-                        s.optString("recurringFocusDaysCsv", "2,3,4,5,6"),
-                        s.optInt("recurringFocusStartMinutes", 540),
-                        s.optInt("recurringFocusEndMinutes", 720),
-                    )
-                }
                 if (s.has("calmModeEnabled")) {
-                    ed.setCalmModeEnabled(s.optBoolean("calmModeEnabled", false))
+                    ed.setCalmModeEnabled(s.optBoolean("calmModeEnabled", true))
                 }
             }
         }

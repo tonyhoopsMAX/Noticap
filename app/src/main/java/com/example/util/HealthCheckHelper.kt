@@ -9,6 +9,16 @@ import com.example.service.NotiCapListenerService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
+data class HealthCheckReport(
+    val checkedAtMs: Long = 0L,
+    val listenerConnected: Boolean = false,
+    val postAlertsGranted: Boolean = false,
+    val batteryUnrestricted: Boolean = false,
+    val probeSucceeded: Boolean = false,
+    val probeLatencyMs: Long? = null,
+    val summary: String = "Tap Run check to test listener delivery.",
+)
+
 object HealthCheckHelper {
 
     private const val PROBE_NOTIF_ID = 9802

@@ -250,7 +250,6 @@ fun SectionHeader(
 fun NotiCapBottomBar(
     currentTab: MainTab,
     heldCount: Int,
-    pendingSuggestions: Int,
     hasMissingPermission: Boolean = false,
     onSelectTab: (MainTab) -> Unit,
 ) {
@@ -266,76 +265,62 @@ fun NotiCapBottomBar(
             containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
         ) {
-        MainTab.entries.forEach { tab ->
-            val selected = tab == currentTab
-            val icon = when (tab) {
-                MainTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
-                MainTab.APPS -> if (selected) Icons.Rounded.Apps else Icons.Outlined.Apps
-                MainTab.HELD -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
-                MainTab.INSIGHTS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
-                MainTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
-            }
-            val badgeCount = when (tab) {
-                MainTab.HELD -> heldCount
-                MainTab.INSIGHTS -> pendingSuggestions
-                else -> 0
-            }
-            val showErrorDot = hasMissingPermission && tab == MainTab.SETTINGS
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
-                icon = {
-                    BadgedBox(
-                        badge = {
-                            if (showErrorDot) {
-                                Badge(containerColor = MaterialTheme.colorScheme.error)
-                            } else if (badgeCount > 0) {
-                                Badge(
-                                    containerColor = if (tab == MainTab.HELD) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.tertiary
-                                    },
-                                    contentColor = if (tab == MainTab.HELD) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onTertiary
-                                    },
-                                ) {
-                                    Text(
-                                        text = if (badgeCount > 99) "99+" else "$badgeCount",
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
+            MainTab.entries.forEach { tab ->
+                val selected = tab == currentTab
+                val icon = when (tab) {
+                    MainTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
+                    MainTab.APPS -> if (selected) Icons.Rounded.Apps else Icons.Outlined.Apps
+                    MainTab.HELD -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
+                    MainTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
+                }
+                val badgeCount = if (tab == MainTab.HELD) heldCount else 0
+                val showErrorDot = hasMissingPermission && tab == MainTab.SETTINGS
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onSelectTab(tab) },
+                    modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (showErrorDot) {
+                                    Badge(containerColor = MaterialTheme.colorScheme.error)
+                                } else if (badgeCount > 0) {
+                                    Badge(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ) {
+                                        Text(
+                                            text = if (badgeCount > 99) "99+" else "$badgeCount",
+                                            style = MaterialTheme.typography.labelSmall,
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                    ) {
-                        Icon(imageVector = icon, contentDescription = tab.label)
-                    }
-                },
-                label = {
-                    val localizedLabel = when (tab) {
-                        MainTab.HOME -> strings.tabHome
-                        MainTab.APPS -> strings.tabApps
-                        MainTab.HELD -> strings.tabHeld
-                        MainTab.INSIGHTS -> strings.tabInsights
-                        MainTab.SETTINGS -> strings.tabSettings
-                    }
-                    Text(
-                        text = localizedLabel,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                ),
-            )
+                            },
+                        ) {
+                            Icon(imageVector = icon, contentDescription = tab.label)
+                        }
+                    },
+                    label = {
+                        val localizedLabel = when (tab) {
+                            MainTab.HOME -> strings.tabHome
+                            MainTab.APPS -> strings.tabApps
+                            MainTab.HELD -> strings.tabHeld
+                            MainTab.SETTINGS -> strings.tabSettings
+                        }
+                        Text(
+                            text = localizedLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                )
+            }
         }
-    }
     }
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.example.util.AppLanguage
+import com.example.util.LocalAppLanguage
 import com.example.util.LocalAppStrings
 import com.example.util.stringsForLanguage
 
@@ -37,7 +38,6 @@ val LocalSemanticColors = staticCompositionLocalOf {
     )
 }
 
-// Calm Control shapes: clean 20dp cards, 12-14dp small controls, restrained curvature
 val AppShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
@@ -45,7 +45,7 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp),
 )
 
-private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: Boolean): ColorScheme {
+private fun buildCalmColorScheme(isDark: Boolean, isAmoled: Boolean): ColorScheme {
     val bg = when {
         isAmoled -> AmoledBackground
         isDark -> DarkBackground
@@ -81,89 +81,20 @@ private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: 
     val onSurface = if (isDark || isAmoled) DarkOnSurface else LightOnSurface
     val onSurfaceVariant = if (isDark || isAmoled) DarkOnSurfaceVariant else LightOnSurfaceVariant
 
-    val (primary, onPrimary, primaryContainer, onPrimaryContainer, secondary, secondaryContainer, onSecondaryContainer, tertiary, tertiaryContainer, onTertiaryContainer) =
-        when (palette) {
-            AccentPalette.OCEAN -> if (isDark || isAmoled) {
-                PaletteTokens(
-                    CalmMintDark, CalmOnMintDark, CalmMintContainerDark, CalmOnMintContainerDark,
-                    Color(0xFF8CC5B6), Color(0xFF142E28), Color(0xFFD2ECE5),
-                    CalmWarningDark, CalmWarningContainerDark, CalmOnWarningContainerDark,
-                )
-            } else {
-                PaletteTokens(
-                    CalmMintLight, CalmOnMintLight, CalmMintContainerLight, CalmOnMintContainerLight,
-                    Color(0xFF285F52), Color(0xFFE0EFEA), Color(0xFF0E2B24),
-                    CalmWarningLight, CalmWarningContainerLight, CalmOnWarningContainerLight,
-                )
-            }
-            AccentPalette.FOREST -> if (isDark || isAmoled) {
-                PaletteTokens(
-                    Color(0xFF77DAA9), Color(0xFF042618), Color(0xFF123B2A), Color(0xFFC2F5DC),
-                    Color(0xFF9ACFA8), Color(0xFF1B3325), Color(0xFFD2EAD8),
-                    CalmWarningDark, CalmWarningContainerDark, CalmOnWarningContainerDark,
-                )
-            } else {
-                PaletteTokens(
-                    Color(0xFF1F7A5A), Color.White, Color(0xFFCBF2E0), Color(0xFF043825),
-                    Color(0xFF3E6B4F), Color(0xFFDCEEE0), Color(0xFF10301C),
-                    CalmWarningLight, CalmWarningContainerLight, CalmOnWarningContainerLight,
-                )
-            }
-            AccentPalette.SUNSET -> if (isDark || isAmoled) {
-                PaletteTokens(
-                    Color(0xFFF2A98A), Color(0xFF3E1605), Color(0xFF552715), Color(0xFFFFDACB),
-                    Color(0xFFE2BE86), Color(0xFF3F3014), Color(0xFFFFE7C6),
-                    CalmMintDark, CalmMintContainerDark, CalmOnMintContainerDark,
-                )
-            } else {
-                PaletteTokens(
-                    Color(0xFFB84E27), Color.White, Color(0xFFFCE0D5), Color(0xFF421504),
-                    Color(0xFF915B19), Color(0xFFFAEBCC), Color(0xFF3A2002),
-                    CalmMintLight, CalmMintContainerLight, CalmOnMintContainerLight,
-                )
-            }
-            AccentPalette.LAVENDER -> if (isDark || isAmoled) {
-                PaletteTokens(
-                    Color(0xFFC5B9F5), Color(0xFF281759), Color(0xFF392B68), Color(0xFFE6DEFF),
-                    Color(0xFF9EB9E8), Color(0xFF1C2E4F), Color(0xFFDCE7FB),
-                    CalmMintDark, CalmMintContainerDark, CalmOnMintContainerDark,
-                )
-            } else {
-                PaletteTokens(
-                    Color(0xFF5F4899), Color.White, Color(0xFFEAE2FC), Color(0xFF1F0E4F),
-                    Color(0xFF3A5C92), Color(0xFFDCE6F7), Color(0xFF0F264A),
-                    CalmMintLight, CalmMintContainerLight, CalmOnMintContainerLight,
-                )
-            }
-            AccentPalette.HOLIDAY -> if (isDark || isAmoled) {
-                PaletteTokens(
-                    Color(0xFFF298A6), Color(0xFF440B16), Color(0xFF5E1E2B), Color(0xFFFFDEE3),
-                    CalmMintDark, CalmMintContainerDark, CalmOnMintContainerDark,
-                    CalmWarningDark, CalmWarningContainerDark, CalmOnWarningContainerDark,
-                )
-            } else {
-                PaletteTokens(
-                    Color(0xFFB8354B), Color.White, Color(0xFFFCE0E4), Color(0xFF450914),
-                    CalmMintLight, CalmMintContainerLight, CalmOnMintContainerLight,
-                    CalmWarningLight, CalmWarningContainerLight, CalmOnWarningContainerLight,
-                )
-            }
-        }
-
     return if (isDark || isAmoled) {
         darkColorScheme(
-            primary = primary,
-            onPrimary = onPrimary,
-            primaryContainer = primaryContainer,
-            onPrimaryContainer = onPrimaryContainer,
-            secondary = secondary,
-            onSecondary = onPrimary,
-            secondaryContainer = secondaryContainer,
-            onSecondaryContainer = onSecondaryContainer,
-            tertiary = tertiary,
+            primary = CalmMintDark,
+            onPrimary = CalmOnMintDark,
+            primaryContainer = CalmMintContainerDark,
+            onPrimaryContainer = CalmOnMintContainerDark,
+            secondary = Color(0xFF8CC5B6),
+            onSecondary = CalmOnMintDark,
+            secondaryContainer = Color(0xFF142E28),
+            onSecondaryContainer = Color(0xFFD2ECE5),
+            tertiary = CalmWarningDark,
             onTertiary = Color(0xFF2E2004),
-            tertiaryContainer = tertiaryContainer,
-            onTertiaryContainer = onTertiaryContainer,
+            tertiaryContainer = CalmWarningContainerDark,
+            onTertiaryContainer = CalmOnWarningContainerDark,
             background = bg,
             onBackground = onSurface,
             surface = surface,
@@ -184,18 +115,18 @@ private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: 
         )
     } else {
         lightColorScheme(
-            primary = primary,
-            onPrimary = onPrimary,
-            primaryContainer = primaryContainer,
-            onPrimaryContainer = onPrimaryContainer,
-            secondary = secondary,
+            primary = CalmMintLight,
+            onPrimary = CalmOnMintLight,
+            primaryContainer = CalmMintContainerLight,
+            onPrimaryContainer = CalmOnMintContainerLight,
+            secondary = Color(0xFF285F52),
             onSecondary = Color.White,
-            secondaryContainer = secondaryContainer,
-            onSecondaryContainer = onSecondaryContainer,
-            tertiary = tertiary,
+            secondaryContainer = Color(0xFFE0EFEA),
+            onSecondaryContainer = Color(0xFF0E2B24),
+            tertiary = CalmWarningLight,
             onTertiary = Color.White,
-            tertiaryContainer = tertiaryContainer,
-            onTertiaryContainer = onTertiaryContainer,
+            tertiaryContainer = CalmWarningContainerLight,
+            onTertiaryContainer = CalmOnWarningContainerLight,
             background = bg,
             onBackground = onSurface,
             surface = surface,
@@ -217,22 +148,7 @@ private fun buildColorScheme(palette: AccentPalette, isDark: Boolean, isAmoled: 
     }
 }
 
-private data class PaletteTokens(
-    val primary: Color,
-    val onPrimary: Color,
-    val primaryContainer: Color,
-    val onPrimaryContainer: Color,
-    val secondary: Color,
-    val secondaryContainer: Color,
-    val onSecondaryContainer: Color,
-    val tertiary: Color,
-    val tertiaryContainer: Color,
-    val onTertiaryContainer: Color,
-)
-
 private fun buildSemanticColors(isDark: Boolean, isAmoled: Boolean): SemanticColors {
-    // Held is intentionally calm & neutral (information, not a reward/achievement).
-    // Mint = interactive/active, Amber = warning, Red = error (on ColorScheme).
     return if (isDark || isAmoled) {
         SemanticColors(
             allowed = CalmMintDark,
@@ -269,9 +185,6 @@ private fun buildSemanticColors(isDark: Boolean, isAmoled: Boolean): SemanticCol
 @Composable
 fun NotiCapTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
-    accentPalette: AccentPalette = AccentPalette.OCEAN,
-    fontStyle: AppFontStyle = AppFontStyle.DEFAULT,
-    appLanguage: AppLanguage = AppLanguage.ENGLISH,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -283,10 +196,8 @@ fun NotiCapTheme(
         ThemeMode.AMOLED -> true
     }
 
-    val colorScheme = buildColorScheme(accentPalette, isDark, isAmoled)
+    val colorScheme = buildCalmColorScheme(isDark, isAmoled)
     val semanticColors = buildSemanticColors(isDark, isAmoled)
-    val typography = buildTypography(fontStyle)
-    val strings = stringsForLanguage(appLanguage)
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -303,12 +214,12 @@ fun NotiCapTheme(
 
     CompositionLocalProvider(
         LocalSemanticColors provides semanticColors,
-        LocalAppStrings provides strings,
-        com.example.util.LocalAppLanguage provides appLanguage,
+        LocalAppStrings provides stringsForLanguage(AppLanguage.ENGLISH),
+        LocalAppLanguage provides AppLanguage.ENGLISH,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = typography,
+            typography = Typography,
             shapes = AppShapes,
             content = content,
         )

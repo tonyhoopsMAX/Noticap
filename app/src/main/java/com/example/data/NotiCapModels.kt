@@ -1,24 +1,13 @@
 package com.example.data
 
 import androidx.compose.ui.graphics.Color
-import com.example.ui.theme.AccentPalette
-import com.example.ui.theme.AppFontStyle
 import com.example.ui.theme.ThemeMode
-import com.example.util.AppLanguage
-import com.example.util.DailyQuote
-import com.example.util.FestivalEventManager
-import com.example.util.FestivalPreviewMode
-import com.example.util.FestivalThemeId
 import com.example.util.HealthCheckReport
-import com.example.util.LiveFestivalState
-import com.example.util.QuotesManager
-import com.example.util.SoundBucketPack
 
 enum class MainTab(val label: String) {
     HOME("Home"),
     APPS("Apps"),
     HELD("Held"),
-    INSIGHTS("Insights"),
     SETTINGS("Settings"),
 }
 
@@ -38,7 +27,7 @@ enum class AppMode(val label: String) {
 
 enum class OverflowAction(val label: String, val description: String) {
     HOLD("Hold silently", "Save in Held inbox with no sound or popup"),
-    BUNDLE("Bundle into summary", "Group extra alerts into one quiet digest"),
+    BUNDLE("Bundle into summary", "Group extra alerts into one quiet summary"),
     DISMISS("Dismiss", "Drop extra alerts permanently"),
 }
 
@@ -252,8 +241,8 @@ enum class HyperOsProfile(
     val supportsAutostartSetting: Boolean = true,
     val supportsFloatingWindowStep: Boolean = true,
     val autostartTitle: String = "Enable background autostart",
-    val autostartSubtitle: String = "Allows NotiCap to resume automatically after reboot",
-    val batterySubtitle: String = "Prevents Android from putting NotiCap to sleep",
+    val autostartSubtitle: String = "Allows NotiCap Lite to resume automatically after reboot",
+    val batterySubtitle: String = "Prevents Android from putting NotiCap Lite to sleep",
     val note: String? = null,
 ) {
     UNIVERSAL(
@@ -262,7 +251,7 @@ enum class HyperOsProfile(
         supportsRecentsLock = false,
         supportsAutostartSetting = false,
         supportsFloatingWindowStep = false,
-        batterySubtitle = "Set Battery usage to Unrestricted so NotiCap stays active",
+        batterySubtitle = "Set Battery usage to Unrestricted so NotiCap Lite stays active",
         note = "Stock Android doesn't need vendor autostart or Recents lock. Just allow unrestricted battery & turn off Pause unused activity.",
     ),
     SAMSUNG(
@@ -271,8 +260,8 @@ enum class HyperOsProfile(
         supportsRecentsLock = true,
         supportsAutostartSetting = false,
         supportsFloatingWindowStep = true,
-        batterySubtitle = "Set to Unrestricted and exclude NotiCap from Sleeping apps",
-        note = "On Galaxy phones, add NotiCap to Never sleeping apps under Battery settings.",
+        batterySubtitle = "Set to Unrestricted and exclude NotiCap Lite from Sleeping apps",
+        note = "On Galaxy phones, add NotiCap Lite to Never sleeping apps under Battery settings.",
     ),
     ONEPLUS_OPPO(
         label = "OnePlus / Oppo / Realme",
@@ -281,7 +270,7 @@ enum class HyperOsProfile(
         supportsAutostartSetting = true,
         supportsFloatingWindowStep = true,
         autostartTitle = "Allow Auto-launch",
-        autostartSubtitle = "Allows NotiCap to stay active after closing apps",
+        autostartSubtitle = "Allows NotiCap Lite to stay active after closing apps",
         batterySubtitle = "Allow background activity and disable battery optimization",
     ),
     VIVO_HONOR(
@@ -301,7 +290,7 @@ enum class HyperOsProfile(
         supportsAutostartSetting = true,
         supportsFloatingWindowStep = true,
         autostartTitle = "Enable Autostart",
-        autostartSubtitle = "Allows NotiCap to resume after a phone reboot",
+        autostartSubtitle = "Allows NotiCap Lite to resume after a phone reboot",
         batterySubtitle = "Set Battery Saver to No restrictions",
     ),
     BUDGET_GLOBAL(
@@ -311,7 +300,7 @@ enum class HyperOsProfile(
         supportsAutostartSetting = true,
         supportsFloatingWindowStep = false,
         autostartTitle = "Enable Autostart",
-        autostartSubtitle = "Allows NotiCap to resume after a phone reboot",
+        autostartSubtitle = "Allows NotiCap Lite to resume after a phone reboot",
         batterySubtitle = "Set Battery Saver to No restrictions",
         note = "Split screen, Recents lock, and Floating windows are often stripped on global/budget HyperOS phones and are skipped automatically.",
     ),
@@ -352,20 +341,6 @@ data class ToastMessage(
     val isUndoClearHeld: Boolean = false,
 )
 
-enum class BellHatCosmetic(val label: String, val cost: Int, val symbol: String) {
-    SANTA_CAP("Santa Cap", 0, "cap"),
-    GOLDEN_STAR("Gold Star", 25, "star"),
-    PINE_WREATH("Pine Wreath", 40, "pine"),
-    FROST_CROWN("Frost Crown", 60, "crown"),
-    SPARKLE_HALO("New Year Halo", 85, "spark"),
-}
-
-enum class AmbientEffect(val label: String, val cost: Int) {
-    OFF("Off", 0),
-    GENTLE_SNOW("Gentle Snow", 0),
-    GOLD_SPARKLES("Gold Sparkles", 35),
-}
-
 data class NotiCapUiState(
     val showOnboarding: Boolean = true,
     val onboardingStep: Int = 0,
@@ -378,109 +353,37 @@ data class NotiCapUiState(
     val batteryUnrestricted: Boolean = false,
     val focusSecondsRemaining: Int = 0,
     val focusDurationMinutes: Int = 0,
-    val simulatedHour: Int = 14,
-    val simulatedDay: Int = 1,
     val globalDefaultLimit: Int = 3,
     val globalDefaultWindow: LimitWindow = LimitWindow.DAY,
     val themeMode: ThemeMode = ThemeMode.DARK,
-    val accentPalette: AccentPalette = AccentPalette.OCEAN,
-    val autoEventThemeEnabled: Boolean = true,
-    val festivalPreviewMode: FestivalPreviewMode = FestivalPreviewMode.AUTO,
-    val liveFestivalState: LiveFestivalState = FestivalEventManager.resolveLocalState(),
-    val isSyncingFestival: Boolean = false,
-    val fontStyle: AppFontStyle = AppFontStyle.DEFAULT,
-    val appLanguage: AppLanguage = AppLanguage.ENGLISH,
-    val onlineFeaturesEnabled: Boolean = true,
-    val dailyQuote: DailyQuote = QuotesManager.randomLocalQuote(),
-    val isFetchingQuote: Boolean = false,
     val hyperOsProfile: HyperOsProfile = HyperOsProfile.UNIVERSAL,
-    val kofiSupportedAmount: Int? = null,
-    val holidaySoundEnabled: Boolean = true,
-    val calmCoins: Int = 20,
-    val unlockedCosmetics: Set<String> = setOf("SANTA_CAP", "OFF", "GENTLE_SNOW"),
-    val equippedHat: BellHatCosmetic = BellHatCosmetic.SANTA_CAP,
-    val equippedEffect: AmbientEffect = AmbientEffect.OFF,
-    val isArcadeOpen: Boolean = false,
-    val autoLearningEnabled: Boolean = true,
-    val learningPeriodDays: Int = 7,
-    val lastBackupLabel: String = "No backup yet",
-    val countryCode: String = "GLOBAL",
-    val cloudBackupUserName: String = "",
-    val cloudFolderUri: String = "",
-    val cloudLastSyncLabel: String = "",
-    val isBackingUpToCloud: Boolean = false,
+    val activePreset: CapPreset? = null,
     val apps: List<ManagedApp> = emptyList(),
     val channelCaps: List<ChannelCap> = emptyList(),
     val heldNotifications: List<HeldNotification> = emptyList(),
-    val weeklyStats: List<DailyStat> = emptyList(),
     val checklist: KeepAliveChecklist = KeepAliveChecklist(),
     val activeBanner: ActiveBanner? = null,
     val searchQuery: String = "",
-    val heldSearchQuery: String = "",
-    val heldFilter: HeldFilter = HeldFilter.ALL,
-    val heldAppFilterId: String? = null,
     val appsFilter: AppsFilter = AppsFilter.ALL,
     val selectedAppIdsForBulk: Set<String> = emptySet(),
     val isDemoSheetOpen: Boolean = false,
     val toast: ToastMessage? = null,
     val recentlyClearedHeldIds: List<Long> = emptyList(),
-    val dismissedCountToday: Int = 0,
-    val allowedExceptionsToday: Int = 0,
     val exactHeldToday: Int = 0,
     val exactAllowedToday: Int = 0,
     val exactHeldWeek: Int = 0,
-    val exactAllowedWeek: Int = 0,
     val heldInboxCount: Int = 0,
-    val soundBucketPack: SoundBucketPack = SoundBucketPack.CALM_ZEN,
-    val playStartSound: Boolean = true,
-    val playHeldSound: Boolean = false,
-    val dailyMilestoneTarget: Int = 25,
-    val leaderboardNickname: String = "",
-    val leaderboardPublic: Boolean = true,
-    val isLeaderboardOpen: Boolean = false,
-    val activePreset: CapPreset? = null,
-    val showOptionalExtras: Boolean = false,
-    // New QoL UI State
     val healthCheckReport: HealthCheckReport = HealthCheckReport(),
     val isTestingListener: Boolean = false,
-    val digestEnabled: Boolean = false,
-    val digestTimesCsv: String = "13:00,18:00",
-    val inboxLockEnabled: Boolean = false,
-    val inboxUnlockedInSession: Boolean = false,
-    val autoPurgeDays: Int = 0,
     val repeatBreakthroughEnabled: Boolean = true,
-    val recurringFocusEnabled: Boolean = false,
-    val recurringFocusActiveNow: Boolean = false,
-    val recurringFocusDaysCsv: String = "2,3,4,5,6",
-    val recurringFocusStartMinutes: Int = 540,
-    val recurringFocusEndMinutes: Int = 720,
-    val calmModeEnabled: Boolean = false,
-    val focusMinutesToday: Int = 0,
-    val focusMinutesWeek: Int = 0,
-    val focusStreakDays: Int = 0,
-    val streakFreezeAvailable: Boolean = true,
+    val calmModeEnabled: Boolean = true,
+    val autoPurgeDays: Int = 0,
     val isReady: Boolean = false,
 ) {
     val totalAllowedToday: Int get() = maxOf(exactAllowedToday, apps.sumOf { it.allowedToday })
     val totalHeldToday: Int get() = maxOf(heldInboxCount, heldNotifications.size)
     val totalHeldRecordedToday: Int get() = maxOf(exactHeldToday, apps.sumOf { it.heldToday })
-    val isFocusActive: Boolean get() = focusSecondsRemaining > 0 || recurringFocusActiveNow
+    val isFocusActive: Boolean get() = focusSecondsRemaining > 0
     val hasMissingRequiredPermission: Boolean
-        get() = !listenerPermissionGranted || !postNotifPermissionGranted
-    val pendingSuggestionsCount: Int
-        get() = apps.count { it.mode == AppMode.AUTO && it.signals.suggestionState == SuggestionState.PENDING }
-    val effectiveFestivalTheme: FestivalThemeId
-        get() = when (festivalPreviewMode) {
-            FestivalPreviewMode.AUTO -> if (autoEventThemeEnabled) liveFestivalState.activeTheme else FestivalThemeId.NORMAL
-            FestivalPreviewMode.NORMAL -> FestivalThemeId.NORMAL
-            FestivalPreviewMode.NEW_YEAR -> FestivalThemeId.NEW_YEAR
-            FestivalPreviewMode.CHRISTMAS -> FestivalThemeId.CHRISTMAS
-            FestivalPreviewMode.EARTH_DAY -> FestivalThemeId.EARTH_DAY
-        }
-    val effectiveAccentPalette: AccentPalette
-        get() = when {
-            festivalPreviewMode != FestivalPreviewMode.AUTO -> effectiveFestivalTheme.palette
-            autoEventThemeEnabled -> liveFestivalState.activeTheme.palette
-            else -> accentPalette
-        }
+        get() = !listenerPermissionGranted
 }

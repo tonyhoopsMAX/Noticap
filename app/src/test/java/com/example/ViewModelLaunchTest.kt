@@ -9,12 +9,10 @@ import com.example.data.CapPreset
 import com.example.data.LimitWindow
 import com.example.data.db.FilterVerdict
 import com.example.data.db.NotiCapRepository
-import com.example.ui.theme.AppFontStyle
-import com.example.ui.theme.buildTypography
+import com.example.data.MainTab
 import com.example.viewmodel.NotiCapViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,15 +24,14 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class ViewModelLaunchTest {
     @Test
-    fun `instantiate NotiCapViewModel and verify extras hidden by default`() {
+    fun `instantiate NotiCapViewModel and verify NotiCap Lite defaults`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val factory = ViewModelProvider.AndroidViewModelFactory.getInstance(app)
         val vm = factory.create(NotiCapViewModel::class.java)
-        assertNotNull(vm.uiState.value.dailyQuote)
-        assertFalse("Arcade & Leaderboard should be hidden by default", vm.uiState.value.showOptionalExtras)
-        AppFontStyle.entries.forEach { style ->
-            assertNotNull(buildTypography(style))
-        }
+        assertEquals(4, MainTab.entries.size)
+        assertEquals(MainTab.HOME, vm.uiState.value.currentTab)
+        assertTrue("Reduced motion should default ON in Lite", vm.uiState.value.calmModeEnabled)
+        assertTrue("Master filtering should default ON", vm.uiState.value.masterEnabled)
     }
 
     @Test

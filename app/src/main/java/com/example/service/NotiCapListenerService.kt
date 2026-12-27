@@ -18,9 +18,6 @@ import com.example.data.db.FilterVerdict
 import com.example.data.db.NotiCapRepository
 import com.example.util.DeviceIntegration
 import com.example.util.HealthCheckHelper
-import com.example.util.NotificationSoundBucket
-import com.example.util.SoundAction
-import com.example.widget.NotiCapWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,8 +27,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 class NotiCapListenerService : NotificationListenerService() {
@@ -48,22 +43,6 @@ class NotiCapListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         _isConnected.value = true
-        scope.launch {
-            val prefs = repository.preferences.getOnce()
-            val now = System.currentTimeMillis()
-            if (prefs.masterEnabled && prefs.holidaySoundEnabled && prefs.playStartSound &&
-                now - prefs.lastServiceStartSoundMs > 60_000L
-            ) {
-                repository.preferences.update { it.setLastServiceStartSoundMs(now) }
-                NotificationSoundBucket.play(
-                    context = applicationContext,
-                    enabled = true,
-                    pack = prefs.soundBucketPack,
-                    action = SoundAction.SERVICE_STARTED,
-                )
-            }
-            NotiCapWidgetProvider.requestUpdate(applicationContext)
-        }
     }
 
     override fun onListenerDisconnected() {
@@ -138,7 +117,6 @@ class NotiCapListenerService : NotificationListenerService() {
         val isDefaultSmsApp = isDefaultSmsPackage(applicationContext, pkg)
 
         scope.launch {
-            val prefs = repository.preferences.getOnce()
             val decision = repository.evaluateIncomingNotification(
                 sbnKey = key,
                 packageName = pkg,
@@ -161,10 +139,7 @@ class NotiCapListenerService : NotificationListenerService() {
 
             when (decision.verdict) {
                 FilterVerdict.ALLOW, FilterVerdict.EXCEPTION -> Unit
-                FilterVerdict.HOLD -> {
-                    cancelNotificationWithRetry(key)
-                    handleHeldAudioAndMilestone(prefs)
-                }
+                FilterVerdict.HOLD -> cancelNotificationWithRetry(key)
                 FilterVerdict.DISMISS -> {
                     removeCachedIntent(decision.heldEventId, key, pkg, sender)
                     cancelNotificationWithRetry(key)
@@ -176,10 +151,8 @@ class NotiCapListenerService : NotificationListenerService() {
                     ) {
                         postQuietDigestNotification(pkg, decision.appName, decision.bundledCount)
                     }
-                    handleHeldAudioAndMilestone(prefs)
                 }
             }
-            NotiCapWidgetProvider.requestUpdate(applicationContext)
         }
     }
 
@@ -205,38 +178,6 @@ class NotiCapListenerService : NotificationListenerService() {
             if (!senderName.isNullOrEmpty()) "$senderName: $msgText" else msgText
         }
         return lines.takeLast(3).joinToString("\n").takeIf { it.isNotBlank() }
-    }
-
-    private suspend fun handleHeldAudioAndMilestone(prefs: com.example.data.db.StoredPreferences) {
-        val heldToday = repository.getExactHeldCountToday()
-        val dayKey = todayKey()
-        val target = prefs.dailyMilestoneTarget.coerceAtLeast(5)
-        val alreadyNotifiedCount = if (prefs.lastMilestoneDateKey == dayKey) prefs.lastMilestoneNotifiedCount else 0
-
-        val crossedMilestone = heldToday >= target && (heldToday / target) > (alreadyNotifiedCount / target)
-        if (crossedMilestone) {
-            repository.preferences.update {
-                it.setMilestoneProgress(dayKey, heldToday)
-            }
-            if (!prefs.calmModeEnabled) {
-                NotificationSoundBucket.play(
-                    context = applicationContext,
-                    enabled = prefs.holidaySoundEnabled,
-                    pack = prefs.soundBucketPack,
-                    action = SoundAction.DAILY_MILESTONE,
-                )
-            }
-            if (DeviceIntegration.isPostNotificationsGranted(applicationContext)) {
-                postDailyMilestoneNotification(heldToday, prefs.showOptionalExtras)
-            }
-        } else if (prefs.playHeldSound && !prefs.calmModeEnabled) {
-            NotificationSoundBucket.play(
-                context = applicationContext,
-                enabled = prefs.holidaySoundEnabled,
-                pack = prefs.soundBucketPack,
-                action = SoundAction.NOTIF_HELD,
-            )
-        }
     }
 
     private fun isLikelySensitiveRedacted(
@@ -314,7 +255,7 @@ class NotiCapListenerService : NotificationListenerService() {
         val notif = NotificationCompat.Builder(this, DeviceIntegration.DIGEST_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_noticap_stat)
             .setContentTitle("$appName · $count held alerts")
-            .setContentText("Tap to review quietly in NotiCap")
+            .setContentText("Tap to review quietly in NotiCap Lite")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
             .setAutoCancel(true)
@@ -326,40 +267,6 @@ class NotiCapListenerService : NotificationListenerService() {
         }
     }
 
-    private fun postDailyMilestoneNotification(heldToday: Int, includeLeaderboardHint: Boolean = false) {
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pi = PendingIntent.getActivity(
-            this,
-            MILESTONE_NOTIF_ID,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notif = NotificationCompat.Builder(this, DeviceIntegration.MILESTONE_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_noticap_stat)
-            .setContentTitle("$heldToday noisy alerts held today")
-            .setContentText(
-                if (includeLeaderboardHint) {
-                    "Tap to review Held & check your leaderboard"
-                } else {
-                    "Tap to review your Held inbox when you're ready"
-                },
-            )
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setSilent(true)
-            .setAutoCancel(true)
-            .setContentIntent(pi)
-            .build()
-
-        runCatching {
-            NotificationManagerCompat.from(this).notify(MILESTONE_NOTIF_ID, notif)
-        }
-    }
-
-    private fun todayKey(): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-
     override fun onDestroy() {
         super.onDestroy()
         scope.cancel()
@@ -368,29 +275,28 @@ class NotiCapListenerService : NotificationListenerService() {
     companion object {
         const val EXTRA_HEALTH_PROBE = "com.example.NOTICAP_HEALTH_PROBE"
         const val EXTRA_HEALTH_SENT_AT_MS = "com.example.NOTICAP_HEALTH_SENT_AT_MS"
-        private const val MILESTONE_NOTIF_ID = 9001
         private val _isConnected = MutableStateFlow(false)
         val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
-        private val pendingIntentsBySbnKey = object : LinkedHashMap<String, PendingIntent>(320, 0.75f, true) {
+        private val pendingIntentsBySbnKey = object : LinkedHashMap<String, PendingIntent>(180, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PendingIntent>?): Boolean =
-                size > 300
+                size > 160
         }
-        private val pendingIntentsByThread = object : LinkedHashMap<String, PendingIntent>(320, 0.75f, true) {
+        private val pendingIntentsByThread = object : LinkedHashMap<String, PendingIntent>(180, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PendingIntent>?): Boolean =
-                size > 300
+                size > 160
         }
-        private val pendingIntentsByEventId = object : LinkedHashMap<Long, PendingIntent>(320, 0.75f, true) {
+        private val pendingIntentsByEventId = object : LinkedHashMap<Long, PendingIntent>(180, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, PendingIntent>?): Boolean =
-                size > 300
+                size > 160
         }
-        private val lastPostedHashByKey = object : LinkedHashMap<String, Int>(320, 0.75f, true) {
+        private val lastPostedHashByKey = object : LinkedHashMap<String, Int>(180, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean =
-                size > 300
+                size > 160
         }
-        private val recentlyCanceledKeys = object : LinkedHashMap<String, Long>(240, 0.75f, true) {
+        private val recentlyCanceledKeys = object : LinkedHashMap<String, Long>(140, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean =
-                size > 220
+                size > 120
         }
 
         private fun threadKey(packageName: String, sender: String): String =
