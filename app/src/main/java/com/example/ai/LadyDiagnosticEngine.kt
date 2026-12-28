@@ -20,7 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
-private const val TAG = "LadyDiagnosticEngine"
+private const val TAG = "LoxyAIDiagnosticEngine"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 
@@ -116,7 +116,7 @@ class LadyDiagnosticEngine {
     private val systemPrompt = content {
         text(
             """
-            You are Lady, the friendly, sharp, concise built-in AI troubleshooting and auto-fix assistant inside NotiCap Next (an Android notification capping app).
+            You are Loxy AI, the friendly, sharp, concise built-in AI troubleshooting and auto-fix assistant inside NotiCap Next (an Android notification capping app).
             Rules:
             - Keep answers clear, practical, and easy to scan (2-5 short sentences or crisp bullets).
             - Use ONLY the live diagnostic facts provided — never claim notification message text was read or uploaded.
@@ -245,7 +245,7 @@ class LadyDiagnosticEngine {
         }
 
         if (rawJson.isBlank()) {
-            error("Lady returned an empty diagnosis.")
+            error("Loxy AI returned an empty diagnosis.")
         }
 
         val json = JSONObject(rawJson)
@@ -308,7 +308,7 @@ class LadyDiagnosticEngine {
                     onPartialText(accumulated.toString())
                 }
             }
-            accumulated.toString().ifBlank { error("Lady returned an empty reply.") }
+            accumulated.toString().ifBlank { error("Loxy AI returned an empty reply.") }
         }
     }
 }

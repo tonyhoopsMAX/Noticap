@@ -122,7 +122,7 @@ fun LadyAssistantSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Lady AI",
+                            contentDescription = "Loxy AI",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
@@ -133,7 +133,7 @@ fun LadyAssistantSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "Lady",
+                                text = "Loxy AI",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -163,7 +163,7 @@ fun LadyAssistantSheet(
                     }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close Lady")
+                    Icon(Icons.Rounded.Close, contentDescription = "Close Loxy AI")
                 }
             }
 
@@ -244,7 +244,7 @@ fun LadyAssistantSheet(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
-                                    text = "Hi, I'm Lady.",
+                                    text = "Hi, I'm Loxy AI.",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
@@ -288,7 +288,7 @@ fun LadyAssistantSheet(
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = "Lady is checking diagnostics…",
+                                text = "Loxy AI is checking diagnostics…",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -306,7 +306,7 @@ fun LadyAssistantSheet(
                 OutlinedTextField(
                     value = promptText,
                     onValueChange = { promptText = it },
-                    placeholder = { Text("Ask Lady what's broken…") },
+                    placeholder = { Text("Ask Loxy AI what's broken…") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
@@ -336,7 +336,7 @@ fun LadyAssistantSheet(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = "Send to Lady",
+                        contentDescription = "Send to Loxy AI",
                         tint = if (promptText.isNotBlank() && !isThinking) {
                             MaterialTheme.colorScheme.onPrimary
                         } else {

@@ -316,7 +316,7 @@ fun HomeScreen(
                     }
                 }
 
-                // Compact live Hardware Pulse bar + Ask Lady AI shortcut
+                // Compact live Hardware Pulse bar + Ask Loxy AI shortcut
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -374,12 +374,12 @@ fun HomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "Ask Lady AI",
+                                contentDescription = "Ask Loxy AI",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
-                                text = "Lady",
+                                text = "Loxy AI",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )

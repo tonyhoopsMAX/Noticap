@@ -59,7 +59,7 @@ fun PostSetupChangelogWindow(
 ) {
     val changelog = remember {
         listOf(
-            "Lady AI assistant for live diagnostics & one-tap auto-fix",
+            "Loxy AI assistant for live diagnostics & one-tap auto-fix",
             "Per-app status-bar Network, RAM & Battery metrics + Leaderboard",
             "Languages (6 locales + RTL) & 4 selectable bundled font styles",
             "Shizuku pairing via Wireless Debugging or Root (su)",
@@ -213,7 +213,7 @@ fun PostSetupChangelogWindow(
                         ) {
                             Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Ask Lady")
+                            Text("Ask Loxy AI")
                         }
                         Button(
                             onClick = onDismiss,

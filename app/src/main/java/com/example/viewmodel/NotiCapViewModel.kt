@@ -588,7 +588,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    // --- Lady AI Troubleshooting & Auto-Fix ---
+    // --- Loxy AI Troubleshooting & Auto-Fix ---
     fun setLadySheetOpen(open: Boolean) {
         _uiState.update { it.copy(showLadySheet = open) }
         if (open) {
@@ -653,13 +653,13 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
             } catch (e: TimeoutCancellationException) {
-                android.util.Log.e("NotiCapViewModel", "Lady diagnosis timed out", e)
+                android.util.Log.e("NotiCapViewModel", "Loxy AI diagnosis timed out", e)
                 appendLadyError("Diagnosis timed out. Please check your connection and try again.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("NotiCapViewModel", "Lady diagnosis failed", e)
-                appendLadyError(e.localizedMessage ?: "Lady couldn't reach Firebase AI right now.")
+                android.util.Log.e("NotiCapViewModel", "Loxy AI diagnosis failed", e)
+                appendLadyError(e.localizedMessage ?: "Loxy AI couldn't reach Firebase AI right now.")
             }
         }
     }
@@ -716,13 +716,13 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     state.copy(isLadyThinking = false, ladyMessages = updated)
                 }
             } catch (e: TimeoutCancellationException) {
-                android.util.Log.e("NotiCapViewModel", "Lady chat timed out", e)
-                appendLadyError("Lady timed out. Please try again.")
+                android.util.Log.e("NotiCapViewModel", "Loxy AI chat timed out", e)
+                appendLadyError("Loxy AI timed out. Please try again.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("NotiCapViewModel", "Lady chat failed", e)
-                appendLadyError(e.localizedMessage ?: "Lady encountered an AI error.")
+                android.util.Log.e("NotiCapViewModel", "Loxy AI chat failed", e)
+                appendLadyError(e.localizedMessage ?: "Loxy AI encountered an error.")
             }
         }
     }

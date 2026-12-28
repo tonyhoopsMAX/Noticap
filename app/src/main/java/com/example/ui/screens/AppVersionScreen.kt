@@ -93,7 +93,7 @@ fun AppVersionScreen(
             OpenSourceLicenseItem(
                 library = "Firebase AI Logic & App Check",
                 licenseName = "Apache License 2.0",
-                summary = "Powers Lady, the optional troubleshooting and auto-fix assistant using App Check attestation.",
+                summary = "Powers Loxy AI, the optional troubleshooting and auto-fix assistant using App Check attestation.",
             ),
             OpenSourceLicenseItem(
                 library = "Space Grotesk, Plus Jakarta Sans, Inter, Outfit, DM Sans & JetBrains Mono",

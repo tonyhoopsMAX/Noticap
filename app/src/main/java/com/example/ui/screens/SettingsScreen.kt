@@ -107,11 +107,11 @@ fun SettingsScreen(
             )
         }
 
-        // Lady AI Troubleshooter & Auto-Fix
+        // Loxy AI Troubleshooter & Auto-Fix
         item(key = "settings_lady_card") {
             ExpressiveSettingRow(
                 icon = Icons.Rounded.AutoAwesome,
-                title = "Lady · AI Troubleshooter",
+                title = "Loxy AI · Troubleshooter",
                 subtitle = "Diagnose broken permissions, listener drops & run safe auto-fixes",
                 position = SegmentedPosition.SINGLE,
                 iconBg = MaterialTheme.colorScheme.primaryContainer,

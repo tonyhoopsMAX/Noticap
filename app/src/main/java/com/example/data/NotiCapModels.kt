@@ -417,7 +417,7 @@ data class NotiCapUiState(
     val shizukuStatus: ShizukuStatusSnapshot = ShizukuStatusSnapshot(),
     val showShizukuSheet: Boolean = false,
     val isShizukuBusy: Boolean = false,
-    // Lady AI Assistant
+    // Loxy AI assistant
     val showLadySheet: Boolean = false,
     val isLadyThinking: Boolean = false,
     val ladyMessages: List<LadyChatMessage> = emptyList(),

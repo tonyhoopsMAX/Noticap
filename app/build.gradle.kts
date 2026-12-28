@@ -113,7 +113,7 @@ dependencies {
   implementation(libs.firebase.ai)
   // implementation(libs.firebase.firestore)
 
-  // Firebase Auth and Google Sign-In disabled (no login required for Lady AI Logic)
+  // Firebase Auth and Google Sign-In disabled (no login required for Loxy AI Logic)
   // implementation(libs.firebase.auth)
   // implementation(libs.androidx.credentials)
   // implementation(libs.androidx.credentials.play.services)
