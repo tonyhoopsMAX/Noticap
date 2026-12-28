@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">NotiCap Next</string>
+    <string name="splash_wordmark">NotiCap</string>
+    <string name="splash_badge_next">NEXT</string>
+    <string name="splash_tagline">Quiet focus. Smarter alerts.</string>
+    <string name="splash_icon_cd">NotiCap Next 3D bell emblem</string>
 </resources>

@@ -40,6 +40,7 @@ import com.example.data.CapPreviewSummary
 import com.example.data.MainTab
 import com.example.data.RewardedAdReward
 import com.example.ui.components.FloatingToastPill
+import com.example.ui.components.FreshSplashOverlay
 import com.example.ui.components.GuideHandbookSheet
 import com.example.ui.components.HeadsUpNotificationBanner
 import com.example.ui.components.IndieTermsSheet
@@ -80,6 +81,7 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
     val selectedApp = state.selectedAppId?.let { id -> state.apps.find { it.id == id } }
     var showGuideSheet by rememberSaveable { mutableStateOf(false) }
     var showTermsSheet by rememberSaveable { mutableStateOf(false) }
+    var showSplash by rememberSaveable { mutableStateOf(true) }
 
     val scope = rememberCoroutineScope()
 
@@ -487,5 +489,10 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
                 },
             )
         }
+
+        FreshSplashOverlay(
+            visible = showSplash,
+            onFinished = { showSplash = false },
+        )
     }
 }
