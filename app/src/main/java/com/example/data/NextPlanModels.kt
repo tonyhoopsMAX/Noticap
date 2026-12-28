@@ -57,7 +57,7 @@ enum class PlanTier(
         shortBadge = "PRO",
         priceLabel = "$2.99",
         billingCycle = "per month",
-        tagline = "Unlimited capping, deep SoC metrics, backup & trends",
+        tagline = "Unlimited capping, per-app Net/RAM/Battery metrics, backup & trends",
         savingsBadge = "DEV ACTIVE",
         maxCappedApps = Int.MAX_VALUE,
         dailyCappingLimitMs = Long.MAX_VALUE,
@@ -111,7 +111,7 @@ enum class RewardedAdReward(
     ),
     METRICS_PEEK_24H(
         title = "24h Deep Metrics Peek",
-        subtitle = "Unlock live SoC, thermal, current & 7-day analytics",
+        subtitle = "Unlock per-app Net, RAM, Battery draw & 7-day leaderboard",
         shortAction = "24h metrics",
     ),
 }
@@ -176,16 +176,6 @@ data class EntitlementSnapshot(
         }
 }
 
-enum class ThermalLevel(val label: String) {
-    NONE("Nominal"),
-    LIGHT("Warm"),
-    MODERATE("Moderate"),
-    SEVERE("Throttling"),
-    CRITICAL("Critical"),
-    EMERGENCY("Emergency"),
-    UNKNOWN("Unavailable"),
-}
-
 enum class TelemetryPollInterval(val seconds: Int, val label: String) {
     FAST(1, "1s"),
     BALANCED(3, "3s"),
@@ -194,7 +184,7 @@ enum class TelemetryPollInterval(val seconds: Int, val label: String) {
 
 data class HardwareTelemetrySnapshot(
     val sampledAtMs: Long = 0L,
-    // Battery
+    // System Battery
     val batteryPercent: Int = -1,
     val isCharging: Boolean = false,
     val plugSource: String = "Battery",
@@ -210,27 +200,18 @@ data class HardwareTelemetrySnapshot(
     val capacityPercentDirect: Int? = null,
     val isBatterySaverOn: Boolean = false,
     val isDeviceIdleDoze: Boolean = false,
-    // SoC & CPU
-    val socManufacturer: String = "Unavailable",
-    val socModel: String = "Unavailable",
-    val hardwareBoard: String = "Unavailable",
-    val supportedAbi: String = "Unavailable",
-    val cpuCoreCount: Int = Runtime.getRuntime().availableProcessors(),
-    val cpuFreqMhzSummary: String = "Unavailable",
-    val thermalLevel: ThermalLevel = ThermalLevel.UNKNOWN,
-    // Memory & Storage
+    // System Memory & Storage
     val ramTotalMb: Long = 0L,
     val ramAvailableMb: Long = 0L,
     val isLowMemory: Boolean = false,
     val storageTotalGb: Float = 0f,
     val storageFreeGb: Float = 0f,
     val processPssMb: Float = 0f,
-    // Platform
+    // Device OS Context
     val deviceModel: String = "",
     val androidRelease: String = "",
     val sdkInt: Int = 0,
     val securityPatch: String = "Unavailable",
-    val displayRefreshHz: Int? = null,
 ) {
     val ramUsedMb: Long get() = (ramTotalMb - ramAvailableMb).coerceAtLeast(0L)
     val ramUsedFraction: Float
@@ -238,6 +219,53 @@ data class HardwareTelemetrySnapshot(
     val storageUsedGb: Float get() = (storageTotalGb - storageFreeGb).coerceAtLeast(0f)
     val storageUsedFraction: Float
         get() = if (storageTotalGb <= 0f) 0f else (storageUsedGb / storageTotalGb).coerceIn(0f, 1f)
+}
+
+enum class LeaderboardSort(val label: String) {
+    TOTAL_ALERTS("Most Alerts"),
+    MOST_HELD("Most Held"),
+    RAM_AND_WAKE("RAM & Battery"),
+    NETWORK_BYTES("Network"),
+}
+
+data class AppResourceMetric(
+    val packageName: String,
+    val appName: String,
+    val totalToday: Int,
+    val allowedToday: Int,
+    val heldToday: Int,
+    val totalPayloadBytes: Long,
+    val totalBitmapBytes: Long,
+    val totalEstimatedRamBytes: Long,
+    val totalWakeWeight: Int,
+    val estimatedBatteryDrainMah: Float,
+    val estimatedBatterySavedMah: Float,
+    val uidNetworkBytes: Long,
+    val hasSandboxedNetwork: Boolean,
+) {
+    val totalRamKb: Float get() = totalEstimatedRamBytes / 1024f
+    val payloadKb: Float get() = totalPayloadBytes / 1024f
+    val bitmapKb: Float get() = totalBitmapBytes / 1024f
+    val avgRamKbPerAlert: Float get() = if (totalToday <= 0) 0f else totalRamKb / totalToday.toFloat()
+    val quietRatePercent: Int
+        get() = if (totalToday <= 0) 0 else ((heldToday * 100f) / totalToday.toFloat()).toInt().coerceIn(0, 100)
+
+    fun formatNetworkLabel(): String = when {
+        uidNetworkBytes > 0L -> formatBytesCompact(uidNetworkBytes)
+        hasSandboxedNetwork -> "OS-sandboxed"
+        else -> "0 B"
+    }
+
+    fun formatRamLabel(): String = formatBytesCompact(totalEstimatedRamBytes)
+}
+
+fun formatBytesCompact(bytes: Long): String {
+    if (bytes <= 0L) return "0 B"
+    return when {
+        bytes < 1024L -> "$bytes B"
+        bytes < 1024L * 1024L -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024f)
+        else -> String.format(java.util.Locale.US, "%.2f MB", bytes / (1024f * 1024f))
+    }
 }
 
 data class EnginePrecisionStats(
@@ -264,5 +292,9 @@ data class AnalyticsSummary(
     val totalExceptions7d: Int = 0,
     val quietRatePercent: Int = 0,
     val avgHeldPerDay: Float = 0f,
+    val totalStatusBarRamKbToday: Float = 0f,
+    val savedStatusBarRamKbToday: Float = 0f,
+    val totalBatterySavedMahToday: Float = 0f,
+    val totalMeasuredNetBytesToday: Long = 0L,
     val topNoisyApps: List<AppShareEntry> = emptyList(),
 )

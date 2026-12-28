@@ -14,10 +14,11 @@ import com.example.data.HyperOsProfile
 import com.example.data.LimitWindow
 import com.example.data.PlanTier
 import com.example.data.TelemetryPollInterval
-import com.example.ui.theme.ThemeMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,7 +33,6 @@ data class StoredPreferences(
     val focusDurationMinutes: Int = 0,
     val globalDefaultLimit: Int = 3,
     val globalDefaultWindow: LimitWindow = LimitWindow.DAY,
-    val themeMode: ThemeMode = ThemeMode.DARK,
     val hyperOsProfile: HyperOsProfile = HyperOsProfile.UNIVERSAL,
     val autostartDone: Boolean = false,
     val batteryDone: Boolean = false,
@@ -41,7 +41,6 @@ data class StoredPreferences(
     val floatingOffDone: Boolean = false,
     val activePreset: CapPreset? = null,
     val repeatBreakthroughEnabled: Boolean = true,
-    val calmModeEnabled: Boolean = false,
     val autoPurgeDays: Int = 30,
     val smartDigestEnabled: Boolean = true,
     val telemetryPollInterval: TelemetryPollInterval = TelemetryPollInterval.BALANCED,
@@ -77,7 +76,6 @@ class NotiCapPreferences(private val context: Context) {
         val FOCUS_DURATION_MIN = intPreferencesKey("focus_duration_min")
         val GLOBAL_LIMIT = intPreferencesKey("global_limit")
         val GLOBAL_WINDOW = stringPreferencesKey("global_window")
-        val THEME_MODE = stringPreferencesKey("theme_mode")
         val HYPEROS_PROFILE = stringPreferencesKey("hyperos_profile")
         val AUTOSTART_DONE = booleanPreferencesKey("autostart_done")
         val BATTERY_DONE = booleanPreferencesKey("battery_done")
@@ -86,7 +84,6 @@ class NotiCapPreferences(private val context: Context) {
         val FLOATING_OFF_DONE = booleanPreferencesKey("floating_off_done")
         val ACTIVE_PRESET = stringPreferencesKey("active_preset")
         val REPEAT_BREAKTHROUGH_ENABLED = booleanPreferencesKey("repeat_breakthrough_enabled")
-        val CALM_MODE_ENABLED = booleanPreferencesKey("calm_mode_enabled")
         val AUTO_PURGE_DAYS = intPreferencesKey("auto_purge_days")
         val SMART_DIGEST_ENABLED = booleanPreferencesKey("smart_digest_enabled")
         val TELEMETRY_POLL_SEC = intPreferencesKey("telemetry_poll_sec")
@@ -121,9 +118,6 @@ class NotiCapPreferences(private val context: Context) {
             globalDefaultWindow = p[Keys.GLOBAL_WINDOW]?.let { name ->
                 LimitWindow.entries.firstOrNull { it.name == name }
             } ?: LimitWindow.DAY,
-            themeMode = p[Keys.THEME_MODE]?.let { name ->
-                ThemeMode.entries.firstOrNull { it.name == name }
-            } ?: ThemeMode.DARK,
             hyperOsProfile = p[Keys.HYPEROS_PROFILE]?.let { name ->
                 HyperOsProfile.entries.firstOrNull { it.name == name }
             } ?: com.example.util.DeviceIntegration.detectDeviceProfile(),
@@ -136,7 +130,6 @@ class NotiCapPreferences(private val context: Context) {
                 CapPreset.entries.firstOrNull { it.name == name }
             },
             repeatBreakthroughEnabled = p[Keys.REPEAT_BREAKTHROUGH_ENABLED] ?: true,
-            calmModeEnabled = p[Keys.CALM_MODE_ENABLED] ?: false,
             autoPurgeDays = p[Keys.AUTO_PURGE_DAYS] ?: 30,
             smartDigestEnabled = p[Keys.SMART_DIGEST_ENABLED] ?: true,
             telemetryPollInterval = TelemetryPollInterval.entries.firstOrNull { it.seconds == pollSec }
@@ -159,11 +152,13 @@ class NotiCapPreferences(private val context: Context) {
         )
     }
 
-    suspend fun getOnce(): StoredPreferences = prefsFlow.first()
+    suspend fun getOnce(): StoredPreferences = withContext(Dispatchers.IO) { prefsFlow.first() }
 
     suspend fun update(transform: (MutablePrefsEditor) -> Unit) {
-        context.notiCapDataStore.edit { prefs ->
-            transform(MutablePrefsEditor(prefs))
+        withContext(Dispatchers.IO) {
+            context.notiCapDataStore.edit { prefs ->
+                transform(MutablePrefsEditor(prefs))
+            }
         }
     }
 
@@ -179,7 +174,6 @@ class NotiCapPreferences(private val context: Context) {
             prefs[Keys.GLOBAL_LIMIT] = limit
             prefs[Keys.GLOBAL_WINDOW] = window.name
         }
-        fun setThemeMode(mode: ThemeMode) { prefs[Keys.THEME_MODE] = mode.name }
         fun setHyperOsProfile(profile: HyperOsProfile) { prefs[Keys.HYPEROS_PROFILE] = profile.name }
         fun setAutostartDone(done: Boolean) { prefs[Keys.AUTOSTART_DONE] = done }
         fun setBatteryDone(done: Boolean) { prefs[Keys.BATTERY_DONE] = done }
@@ -190,7 +184,6 @@ class NotiCapPreferences(private val context: Context) {
             if (preset == null) prefs.remove(Keys.ACTIVE_PRESET) else prefs[Keys.ACTIVE_PRESET] = preset.name
         }
         fun setRepeatBreakthroughEnabled(enabled: Boolean) { prefs[Keys.REPEAT_BREAKTHROUGH_ENABLED] = enabled }
-        fun setCalmModeEnabled(enabled: Boolean) { prefs[Keys.CALM_MODE_ENABLED] = enabled }
         fun setAutoPurgeDays(days: Int) { prefs[Keys.AUTO_PURGE_DAYS] = days.coerceIn(0, 90) }
         fun setSmartDigestEnabled(enabled: Boolean) { prefs[Keys.SMART_DIGEST_ENABLED] = enabled }
         fun setTelemetryPollInterval(interval: TelemetryPollInterval) { prefs[Keys.TELEMETRY_POLL_SEC] = interval.seconds }

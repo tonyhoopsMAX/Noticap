@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,25 +24,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Thermostat
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +52,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,40 +63,43 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.AppResourceMetric
 import com.example.data.DailyStat
 import com.example.data.HardwareTelemetrySnapshot
+import com.example.data.LeaderboardSort
+import com.example.data.ManagedApp
 import com.example.data.NotiCapUiState
-import com.example.data.RewardedAdReward
 import com.example.data.TelemetryPollInterval
-import com.example.data.ThermalLevel
+import com.example.data.formatBytesCompact
+import com.example.ui.components.AppIconBadge
+import com.example.ui.components.EmptyStateCard
 import com.example.ui.theme.LocalSemanticColors
 import com.example.ui.theme.TelemetryMonoFamily
 import java.util.Locale
-import kotlin.math.abs
 
 @Composable
 fun MetricsScreen(
     state: NotiCapUiState,
     onRefreshNow: () -> Unit,
     onChangePollInterval: (TelemetryPollInterval) -> Unit,
+    onLeaderboardSortChange: (LeaderboardSort) -> Unit,
+    onOpenAppDetail: (String) -> Unit,
     onOpenPlans: () -> Unit,
     onWatchAdForMetricsPeek: () -> Unit,
     onExportCsv: () -> Unit,
     onExportJson: () -> Unit,
 ) {
     var sectionIndex by rememberSaveable { mutableIntStateOf(0) }
-    val semantic = LocalSemanticColors.current
     val hw = state.hardwareTelemetry
     val entitlement = state.entitlement
     val deepUnlocked = entitlement.canViewDeepMetrics
     val trendsUnlocked = entitlement.canViewAnalyticsTrends
+    val appLookup = remember(state.apps) { state.apps.associateBy { it.id } }
 
     LazyColumn(
         modifier = Modifier
@@ -118,9 +122,9 @@ fun MetricsScreen(
                     )
                     Text(
                         text = if (sectionIndex == 0) {
-                            "Live hardware · pauses off-screen"
+                            "Per-app Net, RAM & Battery status-bar cost"
                         } else {
-                            "7-day capping & engine precision"
+                            "App leaderboard & 7-day notification flow"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -150,7 +154,7 @@ fun MetricsScreen(
                     modifier = Modifier.padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    listOf("Hardware & SoC", "Notification Analytics").forEachIndexed { idx, label ->
+                    listOf("App Resources", "Leaderboard").forEachIndexed { idx, label ->
                         val selected = sectionIndex == idx
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -189,30 +193,46 @@ fun MetricsScreen(
             ) { activeIdx ->
                 if (activeIdx == 0) {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        BatteryHeroCard(hw = hw, pollInterval = state.telemetryPollInterval, onChangePollInterval = onChangePollInterval, canCustomPoll = entitlement.tier.hasCustomPolling, onOpenPlans = onOpenPlans)
+                        DeviceHealthSummaryCard(
+                            hw = hw,
+                            pollInterval = state.telemetryPollInterval,
+                            onChangePollInterval = onChangePollInterval,
+                            canCustomPoll = entitlement.tier.hasCustomPolling,
+                            onOpenPlans = onOpenPlans,
+                        )
+                        StatusBarCostSummaryCard(summary = state.analyticsSummary)
 
                         if (deepUnlocked) {
-                            LivePowerGridCard(hw = hw)
-                            SocComputeCard(hw = hw)
-                            MemoryStorageCard(hw = hw)
+                            PerAppResourceBreakdownSection(
+                                metrics = state.appResourceMetricsToday,
+                                appLookup = appLookup,
+                                onOpenAppDetail = onOpenAppDetail,
+                            )
                         } else {
                             ProMetricsLockCard(
-                                title = "Deep SoC, current & thermal telemetry",
-                                body = "See live mA current draw, wattage, battery voltage, °C temperature, thermal throttling, SoC chip details, and CPU frequencies.",
+                                title = "Per-app Network, RAM & Battery breakdown",
+                                body = "Inspect how much SystemUI RAM, payload/bitmap memory, wake-up battery mAh, and per-UID network bytes each app uses when posting status-bar alerts.",
                                 adsRemaining = entitlement.adsRemainingToday,
                                 onWatchAd = onWatchAdForMetricsPeek,
                                 onViewPlans = onOpenPlans,
                             )
-                            MemoryStorageCard(hw = hw)
                         }
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        LeaderboardCard(
+                            todayMetrics = state.appResourceMetricsToday,
+                            sevenDayMetrics = state.appResourceMetrics7d,
+                            sort = state.leaderboardSort,
+                            onSortChange = onLeaderboardSortChange,
+                            appLookup = appLookup,
+                            onOpenAppDetail = onOpenAppDetail,
+                        )
+
                         EnginePrecisionCard(state = state)
 
                         if (trendsUnlocked) {
                             SevenDayAnalyticsCard(stats = state.dailyStats, summary = state.analyticsSummary)
-                            TopNoisyBreakdownCard(state = state)
                             ExportMetricsCard(
                                 canExport = entitlement.tier.hasBackupAndExport,
                                 onExportCsv = onExportCsv,
@@ -221,8 +241,8 @@ fun MetricsScreen(
                             )
                         } else {
                             ProMetricsLockCard(
-                                title = "7-day notification trends & exports",
-                                body = "Unlock daily Held vs Allowed charts, noisy app share breakdown, quiet rate scoring, and CSV/JSON exports.",
+                                title = "7-day notification flow & CSV/JSON exports",
+                                body = "Unlock the 7-day Held vs Allowed chart, quiet rate scoring, and full per-app resource exports.",
                                 adsRemaining = entitlement.adsRemainingToday,
                                 onWatchAd = onWatchAdForMetricsPeek,
                                 onViewPlans = onOpenPlans,
@@ -236,7 +256,7 @@ fun MetricsScreen(
 }
 
 @Composable
-private fun BatteryHeroCard(
+private fun DeviceHealthSummaryCard(
     hw: HardwareTelemetrySnapshot,
     pollInterval: TelemetryPollInterval,
     onChangePollInterval: (TelemetryPollInterval) -> Unit,
@@ -244,85 +264,45 @@ private fun BatteryHeroCard(
     onOpenPlans: () -> Unit,
 ) {
     val semantic = LocalSemanticColors.current
-    val pct = hw.batteryPercent.coerceIn(0, 100)
-    val ringColor = when {
-        hw.batteryPercent < 0 -> MaterialTheme.colorScheme.outline
-        hw.isCharging -> MaterialTheme.colorScheme.primary
-        pct <= 20 -> MaterialTheme.colorScheme.error
-        pct <= 40 -> semantic.warning
-        else -> MaterialTheme.colorScheme.primary
-    }
+    val batText = if (hw.batteryPercent >= 0) "${hw.batteryPercent}%" else "—"
+    val tempText = hw.batteryTempCelsius?.let { "${"%.1f".format(Locale.US, it)}°C" } ?: "—"
+    val ramText = if (hw.ramTotalMb > 0L) "${hw.ramUsedMb}/${hw.ramTotalMb} MB" else "Unavailable"
 
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().testTag("metrics_battery_hero"),
+        modifier = Modifier.fillMaxWidth().testTag("metrics_device_summary"),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(modifier = Modifier.size(92.dp), contentAlignment = Alignment.Center) {
-                    val trackColor = MaterialTheme.colorScheme.outlineVariant
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val strokePx = 9.dp.toPx()
-                        val inset = strokePx / 2f
-                        drawArc(
-                            color = trackColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            topLeft = Offset(inset, inset),
-                            size = Size(size.width - strokePx, size.height - strokePx),
-                            style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                        )
-                        if (hw.batteryPercent >= 0) {
-                            drawArc(
-                                color = ringColor,
-                                startAngle = -90f,
-                                sweepAngle = (pct / 100f) * 360f,
-                                useCenter = false,
-                                topLeft = Offset(inset, inset),
-                                size = Size(size.width - strokePx, size.height - strokePx),
-                                style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                            )
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (hw.batteryPercent >= 0) "$pct%" else "—",
-                            style = MaterialTheme.typography.titleLarge.copy(fontFamily = TelemetryMonoFamily),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = if (hw.isCharging) "CHG" else "BAT",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ringColor,
-                        )
-                    }
-                }
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                SectionLabel(icon = Icons.Outlined.BatteryChargingFull, title = "Device power & memory")
+                StatusMicroPill(
+                    text = if (hw.isCharging) "CHG · $batText" else batText,
+                    color = if (hw.isCharging) semantic.allowed else MaterialTheme.colorScheme.primary,
+                )
+            }
 
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "${hw.batteryStatusLabel} · ${hw.plugSource}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Health: ${hw.batteryHealthLabel} · ${hw.batteryTechnology}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        StatusMicroPill(
-                            text = if (hw.isBatterySaverOn) "Saver ON" else "Saver OFF",
-                            color = if (hw.isBatterySaverOn) semantic.warning else MaterialTheme.colorScheme.primary,
-                        )
-                        StatusMicroPill(
-                            text = hw.thermalLevel.label,
-                            color = thermalColor(hw.thermalLevel, semantic.warning, MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MetricTile(label = "Battery temp", value = tempText, modifier = Modifier.weight(1f))
+                MetricTile(label = "System RAM", value = ramText, modifier = Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MetricTile(
+                    label = "Listener RAM",
+                    value = "${"%.1f".format(Locale.US, hw.processPssMb)} MB",
+                    accent = semantic.exception,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricTile(
+                    label = "Free storage",
+                    value = if (hw.storageTotalGb > 0f) "${"%.1f".format(Locale.US, hw.storageFreeGb)} GB" else "—",
+                    modifier = Modifier.weight(1f),
+                )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -333,7 +313,7 @@ private fun BatteryHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = if (canCustomPoll) "Polling rate" else "Polling · 3s (Annual: 1s/5s)",
+                    text = if (canCustomPoll) "Sampling rate" else "Sampling · 3s (Annual: 1s/5s)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -374,124 +354,379 @@ private fun BatteryHeroCard(
 }
 
 @Composable
-private fun LivePowerGridCard(hw: HardwareTelemetrySnapshot) {
+private fun StatusBarCostSummaryCard(summary: com.example.data.AnalyticsSummary) {
     val semantic = LocalSemanticColors.current
-    val currentText = hw.batteryCurrentNowMa?.let { "${"%.0f".format(Locale.US, abs(it))} mA" } ?: "Unavailable"
-    val avgCurrentText = hw.batteryCurrentAvgMa?.let { "${"%.0f".format(Locale.US, abs(it))} mA" } ?: "Unavailable"
-    val voltageText = if (hw.batteryVoltageMv > 0) "${hw.batteryVoltageMv} mV" else "Unavailable"
-    val tempText = hw.batteryTempCelsius?.let { "${"%.1f".format(Locale.US, it)} °C" } ?: "Unavailable"
-    val powerText = hw.batteryPowerWatts?.let { "${"%.2f".format(Locale.US, it)} W" } ?: "Unavailable"
-    val chargeText = hw.chargeCounterMah?.let { "$it mAh" } ?: "Unavailable"
-
-    val tempHigh = (hw.batteryTempCelsius ?: 0f) >= 40f
-
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("metrics_statusbar_summary"),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel(icon = Icons.Outlined.Bolt, title = "Battery electrical telemetry")
+            SectionLabel(icon = Icons.Outlined.Memory, title = "Status-bar resource footprint (today)")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricTile(label = "Current now", value = currentText, modifier = Modifier.weight(1f))
-                MetricTile(label = "Power draw", value = powerText, modifier = Modifier.weight(1f))
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricTile(label = "Voltage", value = voltageText, modifier = Modifier.weight(1f))
                 MetricTile(
-                    label = "Temperature",
-                    value = tempText,
-                    accent = if (tempHigh) semantic.warning else MaterialTheme.colorScheme.primary,
+                    label = "Total alert RAM",
+                    value = "${"%.1f".format(Locale.US, summary.totalStatusBarRamKbToday)} KB",
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricTile(
+                    label = "RAM held back",
+                    value = "${"%.1f".format(Locale.US, summary.savedStatusBarRamKbToday)} KB",
+                    accent = semantic.allowed,
                     modifier = Modifier.weight(1f),
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricTile(label = "Avg current", value = avgCurrentText, modifier = Modifier.weight(1f))
-                MetricTile(label = "Charge counter", value = chargeText, modifier = Modifier.weight(1f))
+                MetricTile(
+                    label = "Wake energy saved",
+                    value = "${"%.2f".format(Locale.US, summary.totalBatterySavedMahToday)} mAh",
+                    accent = semantic.proAmber,
+                    modifier = Modifier.weight(1f),
+                )
+                MetricTile(
+                    label = "Measured Net",
+                    value = if (summary.totalMeasuredNetBytesToday > 0L) {
+                        formatBytesCompact(summary.totalMeasuredNetBytesToday)
+                    } else {
+                        "OS-sandboxed"
+                    },
+                    accent = semantic.exception,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                text = "RAM & wake battery combine measured notification payload/bitmap bytes and SystemUI shade overhead. Network bytes reflect live TrafficStats deltas when permitted by Android.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PerAppResourceBreakdownSection(
+    metrics: List<AppResourceMetric>,
+    appLookup: Map<String, ManagedApp>,
+    onOpenAppDetail: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel(icon = Icons.Outlined.Wifi, title = "Per-app notification cost (today)")
+        if (metrics.isEmpty()) {
+            EmptyStateCard(
+                title = "No app resource samples today",
+                subtitle = "When apps post notifications—or when you trigger a Rule Test—NotiCap Next logs their RAM, payload/bitmap size, wake energy, and network footprint here.",
+            )
+        } else {
+            metrics.forEach { metric ->
+                val managed = appLookup[metric.packageName]
+                AppResourceCard(
+                    metric = metric,
+                    managedApp = managed,
+                    onClick = { onOpenAppDetail(metric.packageName) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SocComputeCard(hw: HardwareTelemetrySnapshot) {
+private fun AppResourceCard(
+    metric: AppResourceMetric,
+    managedApp: ManagedApp?,
+    onClick: () -> Unit,
+) {
+    val semantic = LocalSemanticColors.current
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag("resource_card_${metric.packageName}"),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionLabel(icon = Icons.Outlined.Speed, title = "SoC & compute platform")
-            SpecRow("SoC model", hw.socModel)
-            SpecRow("SoC vendor", hw.socManufacturer)
-            SpecRow("Board / HW", hw.hardwareBoard)
-            SpecRow("CPU cores", "${hw.cpuCoreCount} cores · ${hw.supportedAbi}")
-            SpecRow("CPU frequency", hw.cpuFreqMhzSummary)
-            SpecRow("Display rate", hw.displayRefreshHz?.let { "$it Hz" } ?: "Unavailable")
-            SpecRow("Device", hw.deviceModel)
-            SpecRow("OS / Patch", "${hw.androidRelease} (API ${hw.sdkInt}) · ${hw.securityPatch}")
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AppIconBadge(
+                    iconKey = managedApp?.iconKey ?: "apps",
+                    color = managedApp?.color ?: MaterialTheme.colorScheme.primary,
+                    size = 38.dp,
+                    packageName = metric.packageName,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = metric.appName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${metric.totalToday} alerts · ${metric.allowedToday} shown · ${metric.heldToday} held",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Open app rules",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ResourceStatPill(
+                    label = "Shade RAM",
+                    value = metric.formatRamLabel(),
+                    sub = "Msg ${"%.1f".format(Locale.US, metric.payloadKb)}K · Img ${"%.1f".format(Locale.US, metric.bitmapKb)}K",
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                ResourceStatPill(
+                    label = "Battery wake",
+                    value = "${"%.2f".format(Locale.US, metric.estimatedBatteryDrainMah)} mAh",
+                    sub = "Saved ${"%.2f".format(Locale.US, metric.estimatedBatterySavedMah)} mAh",
+                    accent = semantic.proAmber,
+                    modifier = Modifier.weight(1f),
+                )
+                ResourceStatPill(
+                    label = "Network",
+                    value = metric.formatNetworkLabel(),
+                    sub = "UID delta",
+                    accent = semantic.exception,
+                    modifier = Modifier.weight(0.95f),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun MemoryStorageCard(hw: HardwareTelemetrySnapshot) {
+private fun ResourceStatPill(
+    label: String,
+    value: String,
+    sub: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier,
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = TelemetryMonoFamily, fontWeight = FontWeight.Bold),
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = sub,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardCard(
+    todayMetrics: List<AppResourceMetric>,
+    sevenDayMetrics: List<AppResourceMetric>,
+    sort: LeaderboardSort,
+    onSortChange: (LeaderboardSort) -> Unit,
+    appLookup: Map<String, ManagedApp>,
+    onOpenAppDetail: (String) -> Unit,
+) {
+    val semantic = LocalSemanticColors.current
+    var showSevenDay by rememberSaveable { mutableStateOf(true) }
+    val source = if (showSevenDay) sevenDayMetrics else todayMetrics
+
+    val sorted = remember(source, sort) {
+        when (sort) {
+            LeaderboardSort.TOTAL_ALERTS -> source.sortedByDescending { it.totalToday }
+            LeaderboardSort.MOST_HELD -> source.sortedByDescending { it.heldToday }
+            LeaderboardSort.RAM_AND_WAKE -> source.sortedByDescending { it.totalEstimatedRamBytes }
+            LeaderboardSort.NETWORK_BYTES -> source.sortedByDescending { it.uidNetworkBytes }
+        }
+    }
+    val topCount = sorted.maxOfOrNull {
+        when (sort) {
+            LeaderboardSort.TOTAL_ALERTS -> it.totalToday.toFloat()
+            LeaderboardSort.MOST_HELD -> it.heldToday.toFloat()
+            LeaderboardSort.RAM_AND_WAKE -> it.totalEstimatedRamBytes.toFloat()
+            LeaderboardSort.NETWORK_BYTES -> it.uidNetworkBytes.coerceAtLeast(1L).toFloat()
+        }
+    }?.coerceAtLeast(1f) ?: 1f
+
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("metrics_leaderboard_card"),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SectionLabel(icon = Icons.Outlined.Memory, title = "Memory & storage")
-
-            ResourceBarBlock(
-                label = "System RAM",
-                value = if (hw.ramTotalMb > 0L) {
-                    "${hw.ramUsedMb} / ${hw.ramTotalMb} MB"
-                } else {
-                    "Unavailable"
-                },
-                fraction = hw.ramUsedFraction,
-                barColor = MaterialTheme.colorScheme.primary,
-            )
-
-            ResourceBarBlock(
-                label = "Internal storage",
-                value = if (hw.storageTotalGb > 0f) {
-                    "${"%.1f".format(Locale.US, hw.storageFreeGb)} GB free of ${"%.1f".format(Locale.US, hw.storageTotalGb)} GB"
-                } else {
-                    "Unavailable"
-                },
-                fraction = hw.storageUsedFraction,
-                barColor = MaterialTheme.colorScheme.secondary,
-            )
-
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(
-                        imageVector = Icons.Outlined.Storage,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = "NotiCap Next RAM footprint",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                SectionLabel(icon = Icons.Outlined.EmojiEvents, title = "Notification leaderboard")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(false to "Today", true to "7 days").forEach { (is7d, lbl) ->
+                        val active = showSevenDay == is7d
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showSevenDay = is7d },
+                        ) {
+                            Text(
+                                text = lbl,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                LeaderboardSort.entries.forEach { option ->
+                    FilterChip(
+                        selected = sort == option,
+                        onClick = { onSortChange(option) },
+                        label = { Text(option.label, maxLines = 1, softWrap = false) },
+                        modifier = Modifier.testTag("leaderboard_sort_${option.name.lowercase()}"),
                     )
                 }
+            }
+
+            if (sorted.isEmpty()) {
                 Text(
-                    text = "${"%.1f".format(Locale.US, hw.processPssMb)} MB",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = "No ranked apps yet. Incoming notifications or a Rule Test will populate the leaderboard.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            } else {
+                sorted.take(12).forEachIndexed { idx, item ->
+                    val rank = idx + 1
+                    val rankColor = when (rank) {
+                        1 -> semantic.proAmber
+                        2 -> MaterialTheme.colorScheme.onSurface
+                        3 -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    val managed = appLookup[item.packageName]
+                    val barFrac = when (sort) {
+                        LeaderboardSort.TOTAL_ALERTS -> item.totalToday.toFloat() / topCount
+                        LeaderboardSort.MOST_HELD -> item.heldToday.toFloat() / topCount
+                        LeaderboardSort.RAM_AND_WAKE -> item.totalEstimatedRamBytes.toFloat() / topCount
+                        LeaderboardSort.NETWORK_BYTES -> item.uidNetworkBytes.toFloat() / topCount
+                    }.coerceIn(0.04f, 1f)
+
+                    val headlineMetric = when (sort) {
+                        LeaderboardSort.TOTAL_ALERTS -> "${item.totalToday} alerts"
+                        LeaderboardSort.MOST_HELD -> "${item.heldToday} held (${item.quietRatePercent}%)"
+                        LeaderboardSort.RAM_AND_WAKE -> "${item.formatRamLabel()} · ${"%.2f".format(Locale.US, item.estimatedBatteryDrainMah)} mAh"
+                        LeaderboardSort.NETWORK_BYTES -> item.formatNetworkLabel()
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onOpenAppDetail(item.packageName) }
+                            .testTag("leaderboard_row_$rank"),
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(rankColor.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "#$rank",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = TelemetryMonoFamily, fontWeight = FontWeight.Bold),
+                                        color = rankColor,
+                                    )
+                                }
+                                AppIconBadge(
+                                    iconKey = managed?.iconKey ?: "apps",
+                                    color = managed?.color ?: MaterialTheme.colorScheme.primary,
+                                    size = 32.dp,
+                                    packageName = item.packageName,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.appName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${item.heldToday} held · ${item.allowedToday} shown · ${item.formatRamLabel()} RAM",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Text(
+                                    text = headlineMetric,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = TelemetryMonoFamily, fontWeight = FontWeight.SemiBold),
+                                    color = rankColor,
+                                    maxLines = 1,
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { barFrac },
+                                color = if (rank == 1) semantic.proAmber else MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -507,7 +742,7 @@ private fun EnginePrecisionCard(state: NotiCapUiState) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel(icon = Icons.Outlined.Security, title = "Enhanced capping core (today)")
+            SectionLabel(icon = Icons.Outlined.Security, title = "Capping core precision (today)")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricTile(
                     label = "Wake-ups saved",
@@ -542,7 +777,7 @@ private fun EnginePrecisionCard(state: NotiCapUiState) {
                 )
                 MetricTile(
                     label = "Probe latency",
-                    value = stats.lastProbeLatencyMs?.let { "${it} ms" } ?: "Not tested",
+                    value = stats.lastProbeLatencyMs?.let { "$it ms" } ?: "Not tested",
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -555,8 +790,9 @@ private fun SevenDayAnalyticsCard(
     stats: List<DailyStat>,
     summary: com.example.data.AnalyticsSummary,
 ) {
-    val teal = MaterialTheme.colorScheme.primary
-    val amber = MaterialTheme.colorScheme.secondary
+    val semantic = LocalSemanticColors.current
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val heldColor = semantic.held
     val maxVal = stats.maxOfOrNull { it.allowed + it.held }?.coerceAtLeast(1) ?: 1
 
     Surface(
@@ -578,7 +814,7 @@ private fun SevenDayAnalyticsCard(
                 )
                 StatusMicroPill(
                     text = "${summary.quietRatePercent}% held",
-                    color = teal,
+                    color = primaryColor,
                 )
             }
             Text(
@@ -609,14 +845,14 @@ private fun SevenDayAnalyticsCard(
                         val allowedH = (d.allowed.toFloat() / maxVal) * usableH
                         val totalH = (heldH + allowedH).coerceAtLeast(if (d.held + d.allowed == 0) 3.dp.toPx() else 0f)
                         drawRoundRect(
-                            color = teal.copy(alpha = 0.2f),
+                            color = primaryColor.copy(alpha = 0.2f),
                             topLeft = Offset(cx - barW / 2f, size.height - totalH),
                             size = Size(barW, totalH),
                             cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
                         )
                         if (heldH > 0f) {
                             drawRoundRect(
-                                color = teal,
+                                color = heldColor,
                                 topLeft = Offset(cx - barW / 2f, size.height - heldH),
                                 size = Size(barW, heldH),
                                 cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
@@ -624,7 +860,7 @@ private fun SevenDayAnalyticsCard(
                         }
                         if (allowedH > 0f) {
                             drawRoundRect(
-                                color = amber,
+                                color = primaryColor,
                                 topLeft = Offset(cx - barW / 2f, size.height - heldH - allowedH),
                                 size = Size(barW, allowedH),
                                 cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
@@ -642,65 +878,8 @@ private fun SevenDayAnalyticsCard(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LegendDot(color = teal, label = "Held")
-                    LegendDot(color = amber, label = "Allowed / Exception")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopNoisyBreakdownCard(state: NotiCapUiState) {
-    val entries = state.analyticsSummary.topNoisyApps
-    val maxTotal = entries.maxOfOrNull { it.total }?.coerceAtLeast(1) ?: 1
-
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Noisiest apps (7 days)",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (entries.isEmpty()) {
-                Text(
-                    text = "Run a quick Rule Test from Home or let notifications arrive to populate analytics.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                entries.forEach { entry ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                text = entry.appName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "${entry.heldCount} held / ${entry.allowedCount} ok",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        LinearProgressIndicator(
-                            progress = { (entry.total.toFloat() / maxTotal.toFloat()).coerceIn(0f, 1f) },
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp)),
-                        )
-                    }
+                    LegendDot(color = heldColor, label = "Held")
+                    LegendDot(color = primaryColor, label = "Allowed / Exception")
                 }
             }
         }
@@ -723,7 +902,7 @@ private fun ExportMetricsCard(
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionLabel(icon = Icons.Outlined.Download, title = "Export telemetry report")
             Text(
-                text = "Save hardware readings and 7-day notification logs locally using Android's file picker.",
+                text = "Save per-app Network, RAM & Battery logs and 7-day notification analytics locally.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -858,57 +1037,6 @@ private fun MetricTile(
 }
 
 @Composable
-private fun SpecRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = TelemetryMonoFamily, fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun ResourceBarBlock(
-    label: String,
-    value: String,
-    fraction: Float,
-    barColor: Color,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(
-                value,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        LinearProgressIndicator(
-            progress = { fraction },
-            color = barColor,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(RoundedCornerShape(4.dp)),
-        )
-    }
-}
-
-@Composable
 private fun StatusMicroPill(text: String, color: Color) {
     Surface(
         shape = RoundedCornerShape(8.dp),
@@ -930,11 +1058,4 @@ private fun LegendDot(color: Color, label: String) {
         Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
-
-private fun thermalColor(level: ThermalLevel, amber: Color, red: Color, teal: Color): Color = when (level) {
-    ThermalLevel.NONE -> teal
-    ThermalLevel.LIGHT, ThermalLevel.MODERATE -> amber
-    ThermalLevel.SEVERE, ThermalLevel.CRITICAL, ThermalLevel.EMERGENCY -> red
-    ThermalLevel.UNKNOWN -> amber
 }

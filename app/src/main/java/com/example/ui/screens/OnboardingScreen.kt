@@ -146,7 +146,7 @@ fun OnboardingScreen(
             AnimatedContent(
                 targetState = clampedStep,
                 transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
-                label = "lite_onboarding_step",
+                label = "next_onboarding_step",
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -229,7 +229,7 @@ private fun PresetStep(
         color = MaterialTheme.colorScheme.onSurface,
     )
     Text(
-        text = "100% offline with zero internet permission. Calls, alarms, banking apps, and detected OTPs are designed to break through.",
+        text = "100% private & on-device. Calls, alarms, banking apps, and detected OTPs are designed to break through.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

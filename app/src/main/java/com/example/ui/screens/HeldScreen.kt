@@ -26,13 +26,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -83,7 +83,6 @@ import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ExpressiveSearchPill
 import com.example.ui.components.ExpressiveSectionLabel
 import com.example.ui.components.HeldOpenWithSheet
-import com.example.ui.components.LocalCalmMode
 import com.example.ui.components.PermissionAlertBanner
 import com.example.ui.components.SegmentedPosition
 import com.example.ui.components.segmentedPositionFor
@@ -128,7 +127,6 @@ fun HeldScreen(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val calmMode = LocalCalmMode.current
     val appMap = remember(state.apps) { state.apps.associateBy { it.id } }
     val strings = LocalAppStrings.current
 
@@ -433,7 +431,7 @@ fun HeldScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(
                                     onClick = {
-                                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onClearApp(appId, appName)
                                     },
                                     modifier = Modifier
@@ -469,7 +467,7 @@ fun HeldScreen(
                                     position = segmentedPositionFor(idx, notifications.size),
                                     onCardClick = { selectedNotificationId = notif.id },
                                     onQuickOpen = {
-                                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         if (hasDirectIntent) {
                                             onOpenWithApp(notif.id, true, true, context)
                                             true
@@ -479,7 +477,7 @@ fun HeldScreen(
                                         }
                                     },
                                     onDelete = {
-                                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         onDelete(notif.id)
                                     },
                                     onTogglePin = { onTogglePin(notif.id) },
@@ -507,7 +505,7 @@ fun HeldScreen(
                 Button(
                     onClick = {
                         showClearAllConfirm = false
-                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onClearAll()
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -602,7 +600,7 @@ private fun SwipeableHeldCard(
                 contentAlignment = if (isOpen) Alignment.CenterStart else Alignment.CenterEnd,
             ) {
                 Icon(
-                    imageVector = if (isOpen) Icons.Outlined.OpenInNew else Icons.Outlined.DeleteOutline,
+                    imageVector = if (isOpen) Icons.AutoMirrored.Outlined.OpenInNew else Icons.Outlined.DeleteOutline,
                     contentDescription = null,
                     tint = tint,
                 )
@@ -766,7 +764,7 @@ private fun SwipeableHeldCard(
                             .testTag("held_open_${notification.id}"),
                     ) {
                         Icon(
-                            imageVector = if (hasDirectIntent) Icons.Outlined.NotificationsActive else Icons.Outlined.OpenInNew,
+                            imageVector = if (hasDirectIntent) Icons.Outlined.NotificationsActive else Icons.AutoMirrored.Outlined.OpenInNew,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )

@@ -31,14 +31,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.CapPreset
@@ -46,12 +44,10 @@ import com.example.data.HyperOsProfile
 import com.example.data.LimitWindow
 import com.example.data.NotiCapUiState
 import com.example.ui.theme.LocalSemanticColors
-import com.example.ui.theme.ThemeMode
 
 enum class SettingsSheetType {
     RULES_PRESETS,
     KEEP_ALIVE_OEM,
-    APPEARANCE,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,8 +56,6 @@ fun SettingsDetailSheet(
     sheetType: SettingsSheetType,
     state: NotiCapUiState,
     onDismiss: () -> Unit,
-    onSetThemeMode: (ThemeMode) -> Unit,
-    onSetCalmMode: (Boolean) -> Unit,
     onUpdateGlobalDefault: (Int, LimitWindow) -> Unit,
     onApplyGlobalToManual: () -> Unit,
     onApplyPreset: (CapPreset) -> Unit,
@@ -99,12 +93,6 @@ fun SettingsDetailSheet(
                     onToggleChecklist = onToggleChecklist,
                     onRequestPostNotifPermission = onRequestPostNotifPermission,
                     onOpenOemBatterySaver = onOpenOemBatterySaver,
-                )
-                SettingsSheetType.APPEARANCE -> AppearanceSheetContent(
-                    themeMode = state.themeMode,
-                    calmModeEnabled = state.calmModeEnabled,
-                    onSetThemeMode = onSetThemeMode,
-                    onSetCalmMode = onSetCalmMode,
                 )
             }
         }
@@ -368,77 +356,6 @@ private fun CheckRow(
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-    }
-}
-
-@Composable
-private fun AppearanceSheetContent(
-    themeMode: ThemeMode,
-    calmModeEnabled: Boolean,
-    onSetThemeMode: (ThemeMode) -> Unit,
-    onSetCalmMode: (Boolean) -> Unit,
-) {
-    Text("Appearance", style = MaterialTheme.typography.headlineSmall)
-    Text(
-        text = "Choose a lightweight theme. Native system fonts keep memory low on older phones.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeMode.entries.forEach { mode ->
-            val selected = mode == themeMode
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                },
-                border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSetThemeMode(mode) }
-                    .testTag("theme_mode_${mode.name.lowercase()}"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    RadioButton(selected = selected, onClick = { onSetThemeMode(mode) })
-                    Text(mode.label, style = MaterialTheme.typography.titleSmall)
-                }
-            }
-        }
-    }
-
-    Spacer(modifier = Modifier.height(4.dp))
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Reduced motion", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "Flat progress bars & minimal animations for smoother older GPUs",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = calmModeEnabled,
-                onCheckedChange = onSetCalmMode,
-            )
         }
     }
 }

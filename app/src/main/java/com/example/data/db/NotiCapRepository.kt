@@ -149,6 +149,11 @@ class NotiCapRepository(private val context: Context) {
         isSensitiveRedacted: Boolean = false,
         isDefaultSmsApp: Boolean = false,
         channelTag: String = "",
+        payloadBytes: Int = (sender.length + preview.length) * 2,
+        bitmapBytes: Int = 0,
+        estimatedRamBytes: Int = (48 * 1024) + (sender.length + preview.length) * 2,
+        wakeWeight: Int = 1,
+        uidNetDeltaBytes: Long = -1L,
     ): DecisionResult = withContext(Dispatchers.IO) {
         capMutex.withLock {
             val prefs = preferences.getOnce()
@@ -335,6 +340,11 @@ class NotiCapRepository(private val context: Context) {
                             exceptionReason = exceptionReason,
                             inHeldInbox = false,
                             channelTag = normalizedChannel,
+                            payloadBytes = payloadBytes,
+                            bitmapBytes = bitmapBytes,
+                            estimatedRamBytes = estimatedRamBytes,
+                            wakeWeight = wakeWeight,
+                            uidNetDeltaBytes = uidNetDeltaBytes,
                         ),
                     )
                     DecisionResult(verdict, exceptionReason = exceptionReason, appName = rule.appName, heldEventId = id)
@@ -352,6 +362,11 @@ class NotiCapRepository(private val context: Context) {
                             inHeldInbox = false,
                             holdReason = resolvedReasonIfHeld,
                             channelTag = normalizedChannel,
+                            payloadBytes = payloadBytes,
+                            bitmapBytes = bitmapBytes,
+                            estimatedRamBytes = estimatedRamBytes,
+                            wakeWeight = wakeWeight,
+                            uidNetDeltaBytes = uidNetDeltaBytes,
                         ),
                     )
                     DecisionResult(FilterVerdict.DISMISS, holdReason = resolvedReasonIfHeld, appName = rule.appName, heldEventId = id)
@@ -367,6 +382,11 @@ class NotiCapRepository(private val context: Context) {
                             preview = "$nextCount bundled alerts · latest from $sender: $preview",
                             ts = timestampMs,
                             holdReason = resolvedReasonIfHeld,
+                            payloadDelta = payloadBytes,
+                            bitmapDelta = bitmapBytes,
+                            ramDelta = estimatedRamBytes,
+                            wakeDelta = wakeWeight,
+                            netDelta = uidNetDeltaBytes,
                         )
                         DecisionResult(
                             FilterVerdict.BUNDLE,
@@ -391,6 +411,11 @@ class NotiCapRepository(private val context: Context) {
                                 duplicateCount = 1,
                                 duplicateTimestampsCsv = timestampMs.toString(),
                                 channelTag = normalizedChannel,
+                                payloadBytes = payloadBytes,
+                                bitmapBytes = bitmapBytes,
+                                estimatedRamBytes = estimatedRamBytes,
+                                wakeWeight = wakeWeight,
+                                uidNetDeltaBytes = uidNetDeltaBytes,
                             ),
                         )
                         DecisionResult(FilterVerdict.BUNDLE, holdReason = resolvedReasonIfHeld, appName = rule.appName, bundledCount = 1, heldEventId = id)
@@ -414,6 +439,11 @@ class NotiCapRepository(private val context: Context) {
                             timestampsCsv = updatedTs.joinToString(","),
                             ts = timestampMs,
                             holdReason = resolvedReasonIfHeld,
+                            payloadDelta = payloadBytes,
+                            bitmapDelta = bitmapBytes,
+                            ramDelta = estimatedRamBytes,
+                            wakeDelta = wakeWeight,
+                            netDelta = uidNetDeltaBytes,
                         )
                         DecisionResult(
                             FilterVerdict.HOLD,
@@ -438,6 +468,11 @@ class NotiCapRepository(private val context: Context) {
                                 duplicateCount = 1,
                                 duplicateTimestampsCsv = timestampMs.toString(),
                                 channelTag = normalizedChannel,
+                                payloadBytes = payloadBytes,
+                                bitmapBytes = bitmapBytes,
+                                estimatedRamBytes = estimatedRamBytes,
+                                wakeWeight = wakeWeight,
+                                uidNetDeltaBytes = uidNetDeltaBytes,
                             ),
                         )
                         DecisionResult(
@@ -802,11 +837,9 @@ class NotiCapRepository(private val context: Context) {
             JSONObject().apply {
                 put("globalDefaultLimit", prefs.globalDefaultLimit)
                 put("globalDefaultWindow", prefs.globalDefaultWindow.name)
-                put("themeMode", prefs.themeMode.name)
                 put("hyperOsProfile", prefs.hyperOsProfile.name)
                 put("autoPurgeDays", prefs.autoPurgeDays)
                 put("repeatBreakthroughEnabled", prefs.repeatBreakthroughEnabled)
-                put("calmModeEnabled", prefs.calmModeEnabled)
             },
         )
         val rulesArr = JSONArray()
@@ -862,9 +895,6 @@ class NotiCapRepository(private val context: Context) {
                 }
                 if (s.has("repeatBreakthroughEnabled")) {
                     ed.setRepeatBreakthroughEnabled(s.optBoolean("repeatBreakthroughEnabled", true))
-                }
-                if (s.has("calmModeEnabled")) {
-                    ed.setCalmModeEnabled(s.optBoolean("calmModeEnabled", true))
                 }
             }
         }

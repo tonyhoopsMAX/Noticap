@@ -19,9 +19,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Gavel
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Security
@@ -50,7 +48,6 @@ import com.example.ui.components.ExpressiveSettingRow
 import com.example.ui.components.ExpressiveSettingSwitchRow
 import com.example.ui.components.SegmentedPosition
 import com.example.ui.theme.LocalSemanticColors
-import com.example.ui.theme.ThemeMode
 import com.example.util.DeviceIntegration
 
 @Composable
@@ -59,8 +56,6 @@ fun SettingsScreen(
     onUpdateGlobalDefault: (Int, LimitWindow) -> Unit,
     onApplyGlobalToManual: () -> Unit,
     onApplyPreset: (CapPreset) -> Unit,
-    onSetThemeMode: (ThemeMode) -> Unit,
-    onSetCalmMode: (Boolean) -> Unit,
     onSetRepeatBreakthrough: (Boolean) -> Unit,
     onSetAutoPurgeDays: (Int) -> Unit,
     onSetHyperOsProfile: (HyperOsProfile) -> Unit,
@@ -275,24 +270,6 @@ fun SettingsScreen(
             }
         }
 
-        // Group 3: Appearance
-        item(key = "group_appearance") {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                ExpressiveSectionLabel(title = "Appearance")
-                Spacer(modifier = Modifier.height(6.dp))
-                ExpressiveSettingRow(
-                    icon = Icons.Outlined.Palette,
-                    title = "Theme",
-                    subtitle = "${state.themeMode.label} · Telemetry ${state.telemetryPollInterval.label}",
-                    position = SegmentedPosition.SINGLE,
-                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    iconTint = MaterialTheme.colorScheme.onSurface,
-                    onClick = { activeSheet = SettingsSheetType.APPEARANCE },
-                    modifier = Modifier.testTag("settings_row_appearance"),
-                )
-            }
-        }
-
         // Group 3: Help & About
         item(key = "group_help") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -300,8 +277,8 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 ExpressiveSettingRow(
                     icon = Icons.AutoMirrored.Outlined.MenuBook,
-                    title = "Quick handbook",
-                    subtitle = "How caps, Held inbox, Focus, and VIPs work",
+                    title = "NotiCap Next guide (3 pages)",
+                    subtitle = "What the app does, 5 tabs, Metrics & Leaderboard",
                     position = SegmentedPosition.TOP,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurface,
@@ -322,21 +299,11 @@ fun SettingsScreen(
                     icon = Icons.Rounded.PlayCircleOutline,
                     title = "Setup walkthrough",
                     subtitle = "Revisit starter profile and battery tips",
-                    position = SegmentedPosition.MIDDLE,
+                    position = SegmentedPosition.BOTTOM,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurface,
                     onClick = onReplayOnboarding,
                     modifier = Modifier.testTag("replay_onboarding_button"),
-                )
-                ExpressiveSettingRow(
-                    icon = Icons.Outlined.Info,
-                    title = "NotiCap Next version",
-                    subtitle = "0.9.0-next · Dev Monthly preview active",
-                    position = SegmentedPosition.BOTTOM,
-                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    showChevron = false,
-                    onClick = {},
                 )
             }
         }
@@ -384,8 +351,6 @@ fun SettingsScreen(
             sheetType = openSheet,
             state = state,
             onDismiss = { activeSheet = null },
-            onSetThemeMode = onSetThemeMode,
-            onSetCalmMode = onSetCalmMode,
             onUpdateGlobalDefault = onUpdateGlobalDefault,
             onApplyGlobalToManual = onApplyGlobalToManual,
             onApplyPreset = onApplyPreset,

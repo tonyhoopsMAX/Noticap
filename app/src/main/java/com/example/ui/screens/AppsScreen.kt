@@ -77,7 +77,6 @@ import com.example.ui.components.AppQuickEditSheet
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.ExpressiveSearchPill
 import com.example.ui.components.ExpressiveWavyProgress
-import com.example.ui.components.LocalCalmMode
 import com.example.ui.components.PermissionAlertBanner
 import com.example.ui.components.SegmentedPosition
 import com.example.ui.components.TemporaryPassSheet
@@ -112,7 +111,6 @@ fun AppsScreen(
     onToggleAppQuiet: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     val haptics = LocalHapticFeedback.current
-    val calmMode = LocalCalmMode.current
     var bulkModeActive by remember { mutableStateOf(false) }
     var showBulkDialog by remember { mutableStateOf(false) }
     var showPresetsSheet by remember { mutableStateOf(false) }
@@ -164,7 +162,7 @@ fun AppsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = {
-                            if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSyncApps()
                         },
                         modifier = Modifier.testTag("sync_apps_button"),
@@ -383,7 +381,7 @@ fun AppsScreen(
                         if (inSelectMode) onToggleBulkSelect(app.id) else quickEditAppId = app.id
                     },
                     onLongClick = {
-                        if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         bulkModeActive = true
                         onToggleBulkSelect(app.id)
                     },
@@ -430,7 +428,7 @@ fun AppsScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .clickable {
-                                if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onApplyPreset(preset)
                                 showPresetsSheet = false
                             }

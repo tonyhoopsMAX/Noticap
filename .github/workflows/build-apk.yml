@@ -1,13 +1,11 @@
-name: Build NotiCap APK (Lite & Next)
+name: Build NotiCap Next APK
 
 on:
   push:
     branches:
       - main
       - master
-      - lite
       - next
-      - noticap-lite
       - noticap-next
     tags:
       - "v*"
@@ -15,12 +13,11 @@ on:
     branches:
       - main
       - master
-      - lite
       - next
   workflow_dispatch:
     inputs:
       ref:
-        description: "Optional branch, tag, or commit SHA (leave blank for current ref — use a Lite commit SHA/branch to build NotiCap Lite)"
+        description: "Optional branch, tag, or commit SHA (leave blank for current ref)"
         required: false
         type: string
         default: ""
@@ -43,8 +40,11 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build APK
+    name: Build NotiCap Next APK
     runs-on: ubuntu-latest
+
+    env:
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -Dfile.encoding=UTF-8
 
     steps:
       - name: Checkout repository
@@ -61,28 +61,45 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install required Android SDK platform and build-tools
+      - name: Accept Android SDK licenses & pre-install platform tools
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          set -o pipefail
           sdkmanager "platform-tools"
           if grep -Eq 'release\(37\)|compileSdk\s*=\s*37' app/build.gradle.kts; then
-            sdkmanager "platforms;android-37.0" || sdkmanager "platforms;android-37"
-            sdkmanager "build-tools;37.0.0" || sdkmanager "build-tools;36.0.0"
+            PLATFORM_PKG=$(sdkmanager --list 2>/dev/null | grep -oE 'platforms;android-37[^[:space:]]*' | head -n1 || true)
+            if [ -n "$PLATFORM_PKG" ]; then
+              sdkmanager "$PLATFORM_PKG" || true
+            else
+              sdkmanager "platforms;android-37.0" || sdkmanager "platforms;android-37" || true
+            fi
+            sdkmanager "build-tools;37.0.0" || sdkmanager "build-tools;36.0.0" || true
           else
-            sdkmanager "platforms;android-36" "build-tools;36.0.0"
+            sdkmanager "platforms;android-36" "build-tools;36.0.0" || true
           fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Ensure secrets env fallback exists for Secrets Gradle Plugin
+        run: |
+          if [ ! -f .env ]; then
+            if [ -f .env.example ]; then
+              cp .env.example .env
+            else
+              touch .env
+            fi
+          fi
+
       - name: Detect app edition and version
         id: meta
         run: |
           RAW_NAME=$(grep -m1 'rootProject.name' settings.gradle.kts | sed -E 's/.*=\s*"([^"]+)".*/\1/' || true)
-          RAW_NAME=${RAW_NAME:-NotiCap}
+          RAW_NAME=${RAW_NAME:-NotiCap-Next}
           APP_SLUG=$(echo "$RAW_NAME" | tr ' ' '-' | tr -cd 'A-Za-z0-9._-')
           VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*=\s*"([^"]+)".*/\1/' | tr -cd 'A-Za-z0-9._-' || true)
-          VERSION_NAME=${VERSION_NAME:-0.9.0}
+          VERSION_NAME=${VERSION_NAME:-0.9.0-next}
           BUILD_TYPE="${{ inputs.build_type || 'debug' }}"
           APK_NAME="${APP_SLUG}-v${VERSION_NAME}-${BUILD_TYPE}.apk"
           echo "app_name=$RAW_NAME" >> "$GITHUB_OUTPUT"
@@ -132,18 +149,18 @@ jobs:
 
       - name: Run unit tests
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 --stacktrace
 
       - name: Build Debug APK
         if: steps.meta.outputs.build_type == 'debug'
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace
 
       - name: Build Release APK
         if: steps.meta.outputs.build_type == 'release'
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --stacktrace
 
       - name: Prepare named APK artifact
         id: apk

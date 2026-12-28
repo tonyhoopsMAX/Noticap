@@ -2,7 +2,6 @@ package com.example.ui.components
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -13,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Size
@@ -33,16 +30,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
-
-/**
- * When true (Calm Mode), springs, bouncy press animations, and decorative waves settle softly.
- */
-val LocalCalmMode = staticCompositionLocalOf { false }
-
-/**
- * Clean rounded shape helper retained for shared components (flat corners for Calm Control & Lite performance).
- */
-fun wobbleShape(corners: Dp): Shape = RoundedCornerShape(corners)
 
 class ScallopedCookieShape(
     private val lobes: Int = 8,
@@ -105,21 +92,16 @@ fun ExpressiveWavyProgress(
     trackColor: Color,
     modifier: Modifier = Modifier,
     strokeWidth: Dp = 4.dp,
-    amplitude: Dp = 2.6.dp,
+    amplitude: Dp = 2.4.dp,
     wavelength: Dp = 18.dp,
 ) {
-    val calmMode = LocalCalmMode.current
     val clamped = progress.coerceIn(0f, 1f)
     val smoothProgress by animateFloatAsState(
         targetValue = clamped,
-        animationSpec = if (calmMode) {
-            snap()
-        } else {
-            spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            )
-        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
         label = "wavy_progress",
     )
     val activePath = remember { Path() }
@@ -131,7 +113,7 @@ fun ExpressiveWavyProgress(
     ) {
         val midY = size.height / 2f
         val strokePx = strokeWidth.toPx()
-        val ampPx = if (calmMode) 0f else amplitude.toPx()
+        val ampPx = amplitude.toPx()
         val wlPx = wavelength.toPx().coerceAtLeast(10f)
         val activeEndX = (size.width * smoothProgress).coerceIn(0f, size.width)
 
@@ -144,31 +126,21 @@ fun ExpressiveWavyProgress(
         )
 
         if (activeEndX > 2f) {
-            if (ampPx == 0f) {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(0f, midY),
-                    end = androidx.compose.ui.geometry.Offset(activeEndX, midY),
-                    strokeWidth = strokePx,
-                    cap = StrokeCap.Round,
-                )
-            } else {
-                activePath.reset()
-                val step = 4f
-                var x = 0f
-                while (x <= activeEndX) {
-                    val y = midY + sin((x / wlPx) * 2.0 * PI).toFloat() * ampPx
-                    if (x == 0f) activePath.moveTo(x, y) else activePath.lineTo(x, y)
-                    x += step
-                }
-                val endY = midY + sin((activeEndX / wlPx) * 2.0 * PI).toFloat() * ampPx
-                activePath.lineTo(activeEndX, endY)
-                drawPath(
-                    path = activePath,
-                    color = color,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                )
+            activePath.reset()
+            val step = 4f
+            var x = 0f
+            while (x <= activeEndX) {
+                val y = midY + sin((x / wlPx) * 2.0 * PI).toFloat() * ampPx
+                if (x == 0f) activePath.moveTo(x, y) else activePath.lineTo(x, y)
+                x += step
             }
+            val endY = midY + sin((activeEndX / wlPx) * 2.0 * PI).toFloat() * ampPx
+            activePath.lineTo(activeEndX, endY)
+            drawPath(
+                path = activePath,
+                color = color,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+            )
         }
     }
 }
@@ -177,11 +149,10 @@ fun ExpressiveWavyProgress(
 fun ExpressiveWavyDivider(
     color: Color,
     modifier: Modifier = Modifier,
-    amplitude: Dp = 2.dp,
+    amplitude: Dp = 1.8.dp,
     wavelength: Dp = 20.dp,
-    strokeWidth: Dp = 1.6.dp,
+    strokeWidth: Dp = 1.5.dp,
 ) {
-    val calmMode = LocalCalmMode.current
     val path = remember { Path() }
     Canvas(
         modifier = modifier
@@ -189,16 +160,6 @@ fun ExpressiveWavyDivider(
             .height(10.dp),
     ) {
         val midY = size.height / 2f
-        if (calmMode) {
-            drawLine(
-                color = color,
-                start = androidx.compose.ui.geometry.Offset(0f, midY),
-                end = androidx.compose.ui.geometry.Offset(size.width, midY),
-                strokeWidth = strokeWidth.toPx(),
-                cap = StrokeCap.Round,
-            )
-            return@Canvas
-        }
         path.reset()
         val ampPx = amplitude.toPx()
         val wlPx = wavelength.toPx().coerceAtLeast(10f)
@@ -220,19 +181,14 @@ fun Modifier.springyClickable(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ): Modifier = composed {
-    val calmMode = LocalCalmMode.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !calmMode) 0.965f else 1f,
-        animationSpec = if (calmMode) {
-            snap()
-        } else {
-            spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMedium,
-            )
-        },
+        targetValue = if (pressed && enabled) 0.965f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
         label = "springy_scale",
     )
     this

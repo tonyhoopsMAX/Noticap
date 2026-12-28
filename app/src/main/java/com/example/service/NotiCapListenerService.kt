@@ -17,6 +17,7 @@ import com.example.R
 import com.example.data.db.FilterVerdict
 import com.example.data.db.NotiCapRepository
 import com.example.util.DeviceIntegration
+import com.example.util.HardwareTelemetrySampler
 import com.example.util.HealthCheckHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -131,6 +132,11 @@ class NotiCapListenerService : NotificationListenerService() {
         val postTime = sbn.postTime
         val isSensitiveRedacted = isLikelySensitiveRedacted(notification, sender, rawText)
         val isDefaultSmsApp = isDefaultSmsPackage(applicationContext, pkg)
+        val footprint = HardwareTelemetrySampler.measureNotificationFootprint(
+            context = applicationContext,
+            sbn = sbn,
+            notification = notification,
+        )
 
         scope.launch {
             val decision = repository.evaluateIncomingNotification(
@@ -145,6 +151,11 @@ class NotiCapListenerService : NotificationListenerService() {
                 isSensitiveRedacted = isSensitiveRedacted,
                 isDefaultSmsApp = isDefaultSmsApp,
                 channelTag = channelTag,
+                payloadBytes = footprint.payloadBytes,
+                bitmapBytes = footprint.bitmapBytes,
+                estimatedRamBytes = footprint.estimatedRamBytes,
+                wakeWeight = footprint.wakeWeight,
+                uidNetDeltaBytes = footprint.uidNetDeltaBytes,
             )
 
             if (bestIntent != null && decision.heldEventId > 0L) {

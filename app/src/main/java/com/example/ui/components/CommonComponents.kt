@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.BarChart
@@ -33,9 +34,9 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.SportsEsports
@@ -81,7 +82,7 @@ fun iconForKey(key: String): ImageVector = when (key) {
     "photo" -> Icons.Outlined.PhotoCamera
     "play" -> Icons.Outlined.PlayArrow
     "mail" -> Icons.Outlined.Email
-    "send" -> Icons.Outlined.Send
+    "send" -> Icons.AutoMirrored.Outlined.Send
     "bolt" -> Icons.Outlined.Bolt
     "group" -> Icons.Outlined.Group
     "bag" -> Icons.Outlined.ShoppingBag
@@ -501,30 +502,22 @@ fun EmptyStateCard(
             modifier = Modifier.padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (useMascotArt) {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(com.example.R.drawable.img_noticap_normal_1798201667065),
-                    contentDescription = "NotiCap calm bell illustration",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(20.dp)),
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        if (useMascotArt) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (useMascotArt) Icons.Outlined.NotificationsPaused else Icons.Outlined.NotificationsOff,
+                    contentDescription = null,
+                    tint = if (useMascotArt) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp),
                 )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.NotificationsOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
@@ -604,7 +597,7 @@ fun PermissionAlertBanner(
             }
             androidx.compose.material3.Button(
                 onClick = onAction,
-                shape = wobbleShape(14.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
@@ -622,7 +615,7 @@ fun PermissionAlertBanner(
             if (!secondaryActionLabel.isNullOrBlank() && onSecondaryAction != null) {
                 androidx.compose.material3.OutlinedButton(
                     onClick = onSecondaryAction,
-                    shape = wobbleShape(14.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),

@@ -33,16 +33,17 @@ import com.example.data.db.NotiCapRepository
 import com.example.data.db.NotificationEventEntity
 import com.example.data.db.StoredPreferences
 import com.example.service.NotiCapListenerService
-import com.example.ui.theme.ThemeMode
 import com.example.util.DeviceIntegration
 import com.example.util.HealthCheckHelper
 import android.os.SystemClock
 import com.example.data.AnalyticsSummary
+import com.example.data.AppResourceMetric
 import com.example.data.AppShareEntry
 import com.example.data.DailyStat
 import com.example.data.EnginePrecisionStats
 import com.example.data.EntitlementSnapshot
 import com.example.data.HardwareTelemetrySnapshot
+import com.example.data.LeaderboardSort
 import com.example.data.NextPlanConstants
 import com.example.data.PlanTier
 import com.example.data.RewardedAdReward
@@ -197,7 +198,15 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                 )
 
                 val dailyStats = computeSevenDayStats(recentEvents, now)
-                val analyticsSummary = computeAnalyticsSummary(recentEvents, mappedApps)
+                val appResourceMetricsToday = computeAppResourceMetrics(
+                    events = recentEvents.filter { it.timestampMs >= todayStart },
+                    apps = mappedApps,
+                )
+                val appResourceMetrics7d = computeAppResourceMetrics(
+                    events = recentEvents,
+                    apps = mappedApps,
+                )
+                val analyticsSummary = computeAnalyticsSummary(recentEvents, mappedApps, appResourceMetricsToday)
                 val wakeupsAvoided = exactHeldToday + prefs.burstsCoalescedToday + prefs.duplicatesSuppressedToday
                 val engineStats = EnginePrecisionStats(
                     duplicatesSuppressedToday = prefs.duplicatesSuppressedToday,
@@ -220,6 +229,8 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     remainingFocus = remainingFocus,
                     entitlement = entitlement,
                     dailyStats = dailyStats,
+                    appResourceMetricsToday = appResourceMetricsToday,
+                    appResourceMetrics7d = appResourceMetrics7d,
                     analyticsSummary = analyticsSummary,
                     engineStats = engineStats,
                 )
@@ -239,7 +250,6 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                             focusDurationMinutes = if (snap.remainingFocus > 0) prefs.focusDurationMinutes else 0,
                             globalDefaultLimit = prefs.globalDefaultLimit,
                             globalDefaultWindow = prefs.globalDefaultWindow,
-                            themeMode = prefs.themeMode,
                             hyperOsProfile = prefs.hyperOsProfile,
                             activePreset = prefs.activePreset,
                             apps = snap.apps,
@@ -258,12 +268,13 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                             exactHeldWeek = snap.exactHeldWeek,
                             heldInboxCount = snap.heldInboxCount,
                             repeatBreakthroughEnabled = prefs.repeatBreakthroughEnabled,
-                            calmModeEnabled = prefs.calmModeEnabled,
                             autoPurgeDays = prefs.autoPurgeDays,
                             smartDigestEnabled = prefs.smartDigestEnabled,
                             telemetryPollInterval = prefs.telemetryPollInterval,
                             entitlement = snap.entitlement,
                             dailyStats = snap.dailyStats,
+                            appResourceMetricsToday = snap.appResourceMetricsToday,
+                            appResourceMetrics7d = snap.appResourceMetrics7d,
                             analyticsSummary = snap.analyticsSummary,
                             engineStats = snap.engineStats,
                             isReady = true,
@@ -402,9 +413,12 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun completeOnboarding() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             repository.preferences.update { it.setOnboardingDone(true) }
-            showToast("NotiCap Next is ready · Dev Monthly active")
+            withContext(Dispatchers.Main) {
+                _uiState.update { it.copy(currentTab = MainTab.HOME, selectedAppId = null) }
+                showToast("NotiCap Next is ready · Dev Monthly active")
+            }
         }
     }
 
@@ -942,22 +956,14 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun setThemeMode(mode: ThemeMode) {
-        viewModelScope.launch {
-            repository.preferences.update { it.setThemeMode(mode) }
-        }
-    }
-
     fun setGlobalRepeatBreakthrough(enabled: Boolean) {
         viewModelScope.launch {
             repository.preferences.update { it.setRepeatBreakthroughEnabled(enabled) }
         }
     }
 
-    fun setCalmModeEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.preferences.update { it.setCalmModeEnabled(enabled) }
-        }
+    fun setLeaderboardSort(sort: LeaderboardSort) {
+        _uiState.update { it.copy(leaderboardSort = sort) }
     }
 
     fun setAutoPurgeDays(days: Int) {
@@ -1084,9 +1090,6 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         sb.appendLine("metric,value")
         sb.appendLine("device_model,\"${hw.deviceModel}\"")
         sb.appendLine("android_release,\"${hw.androidRelease} (API ${hw.sdkInt})\"")
-        sb.appendLine("soc_manufacturer,\"${hw.socManufacturer}\"")
-        sb.appendLine("soc_model,\"${hw.socModel}\"")
-        sb.appendLine("thermal_status,\"${hw.thermalLevel.label}\"")
         sb.appendLine("battery_percent,${hw.batteryPercent}")
         sb.appendLine("battery_status,\"${hw.batteryStatusLabel}\"")
         sb.appendLine("battery_voltage_mv,${hw.batteryVoltageMv}")
@@ -1098,9 +1101,20 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         sb.appendLine("storage_total_gb,${"%.2f".format(Locale.US, hw.storageTotalGb)}")
         sb.appendLine("held_today,${state.totalHeldRecordedToday}")
         sb.appendLine("allowed_today,${state.totalAllowedToday}")
+        sb.appendLine("status_bar_ram_kb_today,${"%.1f".format(Locale.US, state.analyticsSummary.totalStatusBarRamKbToday)}")
+        sb.appendLine("battery_saved_mah_today,${"%.3f".format(Locale.US, state.analyticsSummary.totalBatterySavedMahToday)}")
         sb.appendLine("duplicates_suppressed_today,${state.engineStats.duplicatesSuppressedToday}")
         sb.appendLine("bursts_coalesced_today,${state.engineStats.burstsCoalescedToday}")
         sb.appendLine("otp_failopens_today,${state.engineStats.otpFailOpensToday}")
+        sb.appendLine()
+        sb.appendLine("app_name,package_name,total_today,allowed_today,held_today,ram_kb,wake_weight,battery_saved_mah,uid_net_delta")
+        state.appResourceMetricsToday.forEach { m ->
+            sb.appendLine(
+                "\"${m.appName}\",${m.packageName},${m.totalToday},${m.allowedToday},${m.heldToday}," +
+                    "${"%.1f".format(Locale.US, m.totalRamKb)},${m.totalWakeWeight}," +
+                    "${"%.3f".format(Locale.US, m.estimatedBatterySavedMah)},\"${m.formatNetworkLabel()}\"",
+            )
+        }
         sb.appendLine()
         sb.appendLine("day,allowed,held")
         state.dailyStats.forEach { d ->
@@ -1117,15 +1131,11 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         root.put("plan", state.entitlement.activeLabel)
         root.put("exportedAtMs", System.currentTimeMillis())
         root.put(
-            "hardware",
+            "deviceHealth",
             JSONObject().apply {
                 put("device", hw.deviceModel)
                 put("android", hw.androidRelease)
                 put("sdk", hw.sdkInt)
-                put("socManufacturer", hw.socManufacturer)
-                put("socModel", hw.socModel)
-                put("cpuCores", hw.cpuCoreCount)
-                put("thermal", hw.thermalLevel.label)
                 put("batteryPercent", hw.batteryPercent)
                 put("batteryVoltageMv", hw.batteryVoltageMv)
                 put("batteryTempC", hw.batteryTempCelsius ?: JSONObject.NULL)
@@ -1134,6 +1144,26 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                 put("ramTotalMb", hw.ramTotalMb)
                 put("storageFreeGb", hw.storageFreeGb)
                 put("storageTotalGb", hw.storageTotalGb)
+            },
+        )
+        root.put(
+            "perAppNotificationResources",
+            JSONArray().apply {
+                state.appResourceMetricsToday.forEach { m ->
+                    put(JSONObject().apply {
+                        put("appName", m.appName)
+                        put("packageName", m.packageName)
+                        put("totalToday", m.totalToday)
+                        put("allowedToday", m.allowedToday)
+                        put("heldToday", m.heldToday)
+                        put("statusBarRamKb", m.totalRamKb)
+                        put("payloadBytes", m.totalPayloadBytes)
+                        put("bitmapBytes", m.totalBitmapBytes)
+                        put("wakeWeight", m.totalWakeWeight)
+                        put("batterySavedMah", m.estimatedBatterySavedMah)
+                        put("networkDelta", m.formatNetworkLabel())
+                    })
+                }
             },
         )
         root.put(
@@ -1188,6 +1218,12 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     DemoNotifType.CALL_OR_ALARM -> android.app.Notification.CATEGORY_CALL
                     else -> android.app.Notification.CATEGORY_MESSAGE
                 }
+                val payloadSize = (sender.length + preview.length) * 2
+                val wake = when (type) {
+                    DemoNotifType.CALL_OR_ALARM -> 4
+                    DemoNotifType.OTP_OR_BANK -> 2
+                    DemoNotifType.NORMAL -> 1
+                }
                 val decision = repository.evaluateIncomingNotification(
                     sbnKey = "local_test_${now}_$seq",
                     packageName = app.id,
@@ -1195,6 +1231,11 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     preview = preview,
                     category = category,
                     timestampMs = now + idx * 10L,
+                    payloadBytes = payloadSize,
+                    bitmapBytes = 0,
+                    estimatedRamBytes = (48 * 1024) + payloadSize,
+                    wakeWeight = wake,
+                    uidNetDeltaBytes = -1L,
                 )
                 if (decision.verdict == FilterVerdict.ALLOW || decision.verdict == FilterVerdict.EXCEPTION) {
                     allowed++
@@ -1338,9 +1379,57 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private fun computeAppResourceMetrics(
+        events: List<NotificationEventEntity>,
+        apps: List<ManagedApp>,
+    ): List<AppResourceMetric> {
+        val appMap = apps.associateBy { it.id }
+        return events
+            .groupBy { it.packageName }
+            .map { (pkg, list) ->
+                val heldCount = list.count { it.status == "HELD" || it.status == "BUNDLE" || it.status == "DISMISSED" }
+                val allowedCount = list.count { it.status == "ALLOWED" || it.status == "EXCEPTION" }
+                val totalCount = heldCount + allowedCount
+                val payloadBytes = list.sumOf { it.payloadBytes.toLong().coerceAtLeast(0L) }
+                val bitmapBytes = list.sumOf { it.bitmapBytes.toLong().coerceAtLeast(0L) }
+                val ramBytes = list.sumOf { ev ->
+                    val raw = ev.estimatedRamBytes.toLong()
+                    if (raw > 0L) raw else (48L * 1024L)
+                }
+                val wakeWeight = list.sumOf { it.wakeWeight.coerceAtLeast(1) }
+                val heldWakeWeight = list
+                    .filter { it.status == "HELD" || it.status == "BUNDLE" || it.status == "DISMISSED" }
+                    .sumOf { it.wakeWeight.coerceAtLeast(1) }
+                val netBytes = list.filter { it.uidNetDeltaBytes >= 0L }.sumOf { it.uidNetDeltaBytes }
+                val hasSandboxed = list.any { it.uidNetDeltaBytes < 0L }
+
+                // Honest status-bar wake/screen/shade battery estimate: ~0.014 mAh per unit wake weight
+                val totalDrainMah = wakeWeight * 0.014f
+                val savedMah = heldWakeWeight * 0.014f
+
+                AppResourceMetric(
+                    packageName = pkg,
+                    appName = appMap[pkg]?.name ?: list.firstOrNull()?.appName ?: pkg,
+                    totalToday = totalCount,
+                    allowedToday = allowedCount,
+                    heldToday = heldCount,
+                    totalPayloadBytes = payloadBytes,
+                    totalBitmapBytes = bitmapBytes,
+                    totalEstimatedRamBytes = ramBytes,
+                    totalWakeWeight = wakeWeight,
+                    estimatedBatteryDrainMah = totalDrainMah,
+                    estimatedBatterySavedMah = savedMah,
+                    uidNetworkBytes = netBytes,
+                    hasSandboxedNetwork = hasSandboxed,
+                )
+            }
+            .sortedByDescending { it.totalToday }
+    }
+
     private fun computeAnalyticsSummary(
         events: List<NotificationEventEntity>,
         apps: List<ManagedApp>,
+        todayMetrics: List<AppResourceMetric>,
     ): AnalyticsSummary {
         val held = events.count { it.status == "HELD" || it.status == "BUNDLE" || it.status == "DISMISSED" }
         val allowed = events.count { it.status == "ALLOWED" }
@@ -1360,12 +1449,24 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
             }
             .sortedByDescending { it.total }
             .take(5)
+
+        val totalRamKb = todayMetrics.sumOf { it.totalEstimatedRamBytes }.toFloat() / 1024f
+        val savedRamKb = todayMetrics.sumOf { metric ->
+            if (metric.totalToday <= 0) 0.0 else (metric.totalRamKb * (metric.heldToday.toDouble() / metric.totalToday.toDouble()))
+        }.toFloat()
+        val savedBatteryMah = todayMetrics.sumOf { it.estimatedBatterySavedMah.toDouble() }.toFloat()
+        val totalMeasuredNet = todayMetrics.sumOf { it.uidNetworkBytes.coerceAtLeast(0L) }
+
         return AnalyticsSummary(
             totalHeld7d = held,
             totalAllowed7d = allowed,
             totalExceptions7d = exceptions,
             quietRatePercent = quietRate,
             avgHeldPerDay = held / 7f,
+            totalStatusBarRamKbToday = totalRamKb,
+            savedStatusBarRamKbToday = savedRamKb,
+            totalBatterySavedMahToday = savedBatteryMah,
+            totalMeasuredNetBytesToday = totalMeasuredNet,
             topNoisyApps = topNoisy,
         )
     }
@@ -1382,6 +1483,8 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         val remainingFocus: Int,
         val entitlement: EntitlementSnapshot,
         val dailyStats: List<DailyStat>,
+        val appResourceMetricsToday: List<AppResourceMetric>,
+        val appResourceMetrics7d: List<AppResourceMetric>,
         val analyticsSummary: AnalyticsSummary,
         val engineStats: EnginePrecisionStats,
     )

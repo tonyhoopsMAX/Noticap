@@ -61,7 +61,6 @@ import com.example.data.NotiCapUiState
 import com.example.ui.components.AllowanceDots
 import com.example.ui.components.AppIconBadge
 import com.example.ui.components.ExpressiveWavyProgress
-import com.example.ui.components.LocalCalmMode
 import com.example.ui.components.PermissionAlertBanner
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SegmentedPosition
@@ -69,6 +68,7 @@ import com.example.ui.components.segmentedPositionFor
 import com.example.ui.components.segmentedShape
 import com.example.ui.theme.LocalSemanticColors
 import com.example.util.DeviceIntegration
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -95,7 +95,6 @@ fun HomeScreen(
 ) {
     val semantic = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
-    val calmMode = LocalCalmMode.current
     var selectedFocusMinutes by remember { mutableIntStateOf(30) }
 
     val noisiestApps = remember(state.apps) {
@@ -190,7 +189,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     OutlinedButton(
                         onClick = {
-                            if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToggleMaster(!state.masterEnabled)
                         },
                         shape = RoundedCornerShape(12.dp),
@@ -331,20 +330,29 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         val bat = if (hw.batteryPercent >= 0) "${hw.batteryPercent}%" else "—"
-                        val temp = hw.batteryTempCelsius?.let { "%.1f°C".format(it) } ?: "—"
+                        val ramText = if (hw.ramTotalMb > 0L) "RAM ${hw.ramUsedMb}/${hw.ramTotalMb} MB" else "RAM —"
+                        val savedKb = "${"%.1f".format(Locale.US, state.analyticsSummary.savedStatusBarRamKbToday)} KB saved"
                         Text(
-                            text = "Battery $bat · $temp · ${hw.thermalLevel.label}",
+                            text = "Battery $bat · $ramText · $savedKb",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Text(
-                            text = "Metrics ›",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Metrics",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -506,7 +514,7 @@ fun HomeScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onExtendFocus()
                                 },
                                 shape = RoundedCornerShape(12.dp),
@@ -519,7 +527,7 @@ fun HomeScreen(
                             }
                             OutlinedButton(
                                 onClick = {
-                                    if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onStopFocus()
                                 },
                                 shape = RoundedCornerShape(12.dp),
@@ -552,7 +560,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.weight(1f))
                             OutlinedButton(
                                 onClick = {
-                                    if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onStartFocus(selectedFocusMinutes)
                                 },
                                 shape = RoundedCornerShape(12.dp),

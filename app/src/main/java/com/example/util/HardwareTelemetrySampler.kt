@@ -1,28 +1,40 @@
 package com.example.util
 
 import android.app.ActivityManager
+import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.hardware.display.DisplayManager
+import android.graphics.Bitmap
+import android.net.TrafficStats
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Debug
 import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
-import android.view.Display
+import android.service.notification.StatusBarNotification
 import com.example.data.HardwareTelemetrySnapshot
-import com.example.data.ThermalLevel
-import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+data class NotifResourceFootprint(
+    val payloadBytes: Int,
+    val bitmapBytes: Int,
+    val estimatedRamBytes: Int,
+    val wakeWeight: Int,
+    val uidNetDeltaBytes: Long,
+)
+
 /**
- * Samples real device hardware, battery, SoC, thermal, memory, and storage metrics
- * using least-privilege Android SDK APIs (zero mock values, graceful fallbacks).
+ * Measures system Battery/RAM health and per-notification status-bar resource overhead
+ * (payload bytes, attached bitmaps, estimated SystemUI inflation RAM, wake weight, and
+ * UID network byte deltas when exposed by Android OS).
  */
 object HardwareTelemetrySampler {
+
+    private val lastUidTrafficBytesByPkg = mutableMapOf<String, Long>()
 
     fun sample(context: Context): HardwareTelemetrySnapshot {
         val batteryIntent = runCatching {
@@ -103,44 +115,6 @@ object HardwareTelemetrySampler {
                 .getOrNull()?.takeIf { cap -> cap in 0..100 }
         }
 
-        val thermalLevel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pm != null) {
-            when (runCatching { pm.currentThermalStatus }.getOrDefault(-1)) {
-                PowerManager.THERMAL_STATUS_NONE -> ThermalLevel.NONE
-                PowerManager.THERMAL_STATUS_LIGHT -> ThermalLevel.LIGHT
-                PowerManager.THERMAL_STATUS_MODERATE -> ThermalLevel.MODERATE
-                PowerManager.THERMAL_STATUS_SEVERE -> ThermalLevel.SEVERE
-                PowerManager.THERMAL_STATUS_CRITICAL -> ThermalLevel.CRITICAL
-                PowerManager.THERMAL_STATUS_EMERGENCY,
-                PowerManager.THERMAL_STATUS_SHUTDOWN,
-                -> ThermalLevel.EMERGENCY
-                else -> ThermalLevel.UNKNOWN
-            }
-        } else {
-            ThermalLevel.UNKNOWN
-        }
-
-        val socVendor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Build.SOC_MANUFACTURER.takeIf { it.isNotBlank() && !it.equals(Build.UNKNOWN, true) }
-                ?: Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
-        } else {
-            Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
-        }
-        val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Build.SOC_MODEL.takeIf { it.isNotBlank() && !it.equals(Build.UNKNOWN, true) }
-                ?: Build.HARDWARE.ifBlank { Build.BOARD }
-        } else {
-            Build.HARDWARE.ifBlank { Build.BOARD }
-        }
-        val hardwareBoard = listOf(Build.HARDWARE, Build.BOARD)
-            .filter { it.isNotBlank() && !it.equals(Build.UNKNOWN, true) }
-            .distinct()
-            .joinToString(" · ")
-            .ifBlank { "Unavailable" }
-        val abi = Build.SUPPORTED_ABIS?.firstOrNull().orEmpty().ifBlank { "Unavailable" }
-
-        val cpuCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-        val cpuFreqSummary = readCpuFreqSummary(cpuCores)
-
         val memInfo = ActivityManager.MemoryInfo()
         val hasMem = runCatching { am?.getMemoryInfo(memInfo); am != null }.getOrDefault(false)
         val ramTotalMb = if (hasMem) memInfo.totalMem / (1024L * 1024L) else 0L
@@ -156,11 +130,6 @@ object HardwareTelemetrySampler {
             Debug.getMemoryInfo(dmi)
             dmi.totalPss / 1024f
         }.getOrDefault(0f)
-
-        val refreshHz = runCatching {
-            val dm = context.getSystemService(DisplayManager::class.java)
-            dm?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.roundToInt()?.takeIf { it > 0 }
-        }.getOrNull()
 
         val secPatch = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Build.VERSION.SECURITY_PATCH.ifBlank { "Unavailable" }
@@ -187,13 +156,6 @@ object HardwareTelemetrySampler {
             capacityPercentDirect = directCap,
             isBatterySaverOn = pm?.isPowerSaveMode == true,
             isDeviceIdleDoze = pm?.isDeviceIdleMode == true,
-            socManufacturer = socVendor,
-            socModel = socModel,
-            hardwareBoard = hardwareBoard,
-            supportedAbi = abi,
-            cpuCoreCount = cpuCores,
-            cpuFreqMhzSummary = cpuFreqSummary,
-            thermalLevel = thermalLevel,
             ramTotalMb = ramTotalMb,
             ramAvailableMb = ramAvailMb,
             isLowMemory = lowMem,
@@ -204,30 +166,115 @@ object HardwareTelemetrySampler {
             androidRelease = "Android ${Build.VERSION.RELEASE}",
             sdkInt = Build.VERSION.SDK_INT,
             securityPatch = secPatch,
-            displayRefreshHz = refreshHz,
         )
+    }
+
+    @Suppress("DEPRECATION")
+    fun measureNotificationFootprint(
+        context: Context,
+        sbn: StatusBarNotification,
+        notification: Notification,
+    ): NotifResourceFootprint {
+        val extras = notification.extras
+        var payloadBytes = 0
+
+        fun addCharSeq(cs: CharSequence?) {
+            if (cs != null) payloadBytes += cs.length * 2
+        }
+
+        if (extras != null) {
+            addCharSeq(extras.getCharSequence(Notification.EXTRA_TITLE))
+            addCharSeq(extras.getCharSequence(Notification.EXTRA_TEXT))
+            addCharSeq(extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+            addCharSeq(extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+            addCharSeq(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE))
+            addCharSeq(extras.getCharSequence(Notification.EXTRA_INFO_TEXT))
+            addCharSeq(extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT))
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { addCharSeq(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.forEach { parcel ->
+                    val b = parcel as? Bundle ?: return@forEach
+                    addCharSeq(b.getCharSequence("text"))
+                    addCharSeq(b.getCharSequence("sender"))
+                }
+            }
+        }
+        val actionsCount = notification.actions?.size ?: 0
+        notification.actions?.forEach { addCharSeq(it.title) }
+
+        var bitmapBytes = 0
+        if (extras != null) {
+            val picture = extras.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)
+            if (picture != null && !picture.isRecycled) {
+                bitmapBytes += picture.allocationByteCount.coerceAtLeast(0)
+            }
+            val legacyLarge = extras.getParcelable<Bitmap>(Notification.EXTRA_LARGE_ICON)
+            if (legacyLarge != null && !legacyLarge.isRecycled) {
+                bitmapBytes += legacyLarge.allocationByteCount.coerceAtLeast(0)
+            }
+        }
+        if (bitmapBytes == 0 && notification.getLargeIcon() != null) {
+            bitmapBytes += 12 * 1024 // Standard SystemUI avatar bitmap cache footprint
+        }
+
+        val remoteViewsCount = listOfNotNull(
+            notification.contentView,
+            notification.bigContentView,
+            notification.headsUpContentView,
+        ).size
+
+        // SystemUI StatusBarNotification inflation baseline + RemoteViews + action buttons + actual media/text
+        val systemUiOverheadBytes = (48 * 1024) +
+            (remoteViewsCount * 24 * 1024) +
+            (actionsCount * 12 * 1024)
+        val estimatedRamBytes = systemUiOverheadBytes + payloadBytes + bitmapBytes
+
+        var wakeWeight = 1
+        val isHighPriority = notification.priority >= Notification.PRIORITY_HIGH ||
+            notification.category == Notification.CATEGORY_CALL ||
+            notification.category == Notification.CATEGORY_ALARM
+        if (isHighPriority) wakeWeight++
+        if (notification.fullScreenIntent != null || notification.headsUpContentView != null) wakeWeight++
+        if (notification.sound != null || notification.vibrate != null || notification.defaults != 0) wakeWeight++
+        if (bitmapBytes > 0 || actionsCount >= 2) wakeWeight++
+        wakeWeight = wakeWeight.coerceIn(1, 5)
+
+        val uidNetDelta = measureUidTrafficDelta(context, sbn.packageName)
+
+        return NotifResourceFootprint(
+            payloadBytes = payloadBytes,
+            bitmapBytes = bitmapBytes,
+            estimatedRamBytes = estimatedRamBytes,
+            wakeWeight = wakeWeight,
+            uidNetDeltaBytes = uidNetDelta,
+        )
+    }
+
+    private fun measureUidTrafficDelta(context: Context, packageName: String): Long {
+        val uid = runCatching {
+            context.packageManager.getApplicationInfo(packageName, 0).uid
+        }.getOrNull() ?: return -1L
+
+        val rx = TrafficStats.getUidRxBytes(uid)
+        val tx = TrafficStats.getUidTxBytes(uid)
+        if (rx < 0L || tx < 0L) {
+            return -1L // TrafficStats.UNSUPPORTED or OS-sandboxed for cross-UID access
+        }
+        val currentTotal = rx + tx
+        return synchronized(lastUidTrafficBytesByPkg) {
+            val prev = lastUidTrafficBytesByPkg[packageName]
+            lastUidTrafficBytesByPkg[packageName] = currentTotal
+            if (prev == null) {
+                0L
+            } else {
+                (currentTotal - prev).coerceAtLeast(0L)
+            }
+        }
     }
 
     private fun normalizeCurrentToMa(raw: Int?): Float? {
         if (raw == null || raw == Int.MIN_VALUE || raw == 0) return null
         val absRaw = abs(raw)
-        // Most Android devices report microamps; some report milliamps directly
         return if (absRaw > 10_000) raw / 1000f else raw.toFloat()
-    }
-
-    private fun readCpuFreqSummary(coreCount: Int): String {
-        val freqs = (0 until coreCount.coerceAtMost(16)).mapNotNull { idx ->
-            runCatching {
-                val f = File("/sys/devices/system/cpu/cpu$idx/cpufreq/scaling_cur_freq")
-                if (f.canRead()) {
-                    val khz = f.readText().trim().toLongOrNull()
-                    if (khz != null && khz > 0L) (khz / 1000L).toInt() else null
-                } else null
-            }.getOrNull()
-        }
-        if (freqs.isEmpty()) return "OS restricted ($coreCount cores)"
-        val minMhz = freqs.minOrNull() ?: return "Unavailable"
-        val maxMhz = freqs.maxOrNull() ?: return "Unavailable"
-        return if (minMhz == maxMhz) "$maxMhz MHz" else "$minMhz–$maxMhz MHz"
     }
 }

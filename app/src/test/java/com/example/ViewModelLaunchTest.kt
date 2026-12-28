@@ -5,8 +5,10 @@ import android.app.Notification
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppMode
+import com.example.data.AppResourceMetric
 import com.example.data.CapPreset
 import com.example.data.EntitlementSnapshot
+import com.example.data.LeaderboardSort
 import com.example.data.LimitWindow
 import com.example.data.MainTab
 import com.example.data.NextPlanConstants
@@ -29,17 +31,28 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class ViewModelLaunchTest {
     @Test
-    fun `instantiate NotiCapViewModel and verify NotiCap Next defaults`() {
+    fun `instantiate NotiCapViewModel and verify NotiCap Next defaults and leaderboard sort`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val factory = ViewModelProvider.AndroidViewModelFactory.getInstance(app)
-        val vm = factory.create(NotiCapViewModel::class.java)
-        assertEquals(5, MainTab.entries.size)
-        assertTrue(MainTab.entries.contains(MainTab.METRICS))
-        assertEquals(MainTab.HOME, vm.uiState.value.currentTab)
-        assertEquals(PlanTier.MONTHLY_PRO, vm.uiState.value.entitlement.tier)
-        assertTrue("Dev Monthly Pro should be applied by default", vm.uiState.value.entitlement.isDevMonthlyApplied)
-        assertFalse("Full animations should default ON in NotiCap Next", vm.uiState.value.calmModeEnabled)
-        assertTrue("Master filtering should default ON", vm.uiState.value.masterEnabled)
+        val store = androidx.lifecycle.ViewModelStore()
+        try {
+            val factory = ViewModelProvider.AndroidViewModelFactory.getInstance(app)
+            val vm = ViewModelProvider(store, factory)[NotiCapViewModel::class.java]
+            assertEquals(5, MainTab.entries.size)
+            assertTrue(MainTab.entries.contains(MainTab.METRICS))
+            assertEquals(MainTab.HOME, vm.uiState.value.currentTab)
+            assertEquals(PlanTier.MONTHLY_PRO, vm.uiState.value.entitlement.tier)
+            assertTrue("Dev Monthly Pro should be applied by default", vm.uiState.value.entitlement.isDevMonthlyApplied)
+            assertTrue("Master filtering should default ON", vm.uiState.value.masterEnabled)
+            assertEquals(LeaderboardSort.TOTAL_ALERTS, vm.uiState.value.leaderboardSort)
+
+            vm.setLeaderboardSort(LeaderboardSort.RAM_AND_WAKE)
+            assertEquals(LeaderboardSort.RAM_AND_WAKE, vm.uiState.value.leaderboardSort)
+
+            vm.setLeaderboardSort(LeaderboardSort.NETWORK_BYTES)
+            assertEquals(LeaderboardSort.NETWORK_BYTES, vm.uiState.value.leaderboardSort)
+        } finally {
+            store.clear()
+        }
     }
 
     @Test
@@ -75,13 +88,38 @@ class ViewModelLaunchTest {
     }
 
     @Test
-    fun `hardware telemetry sampler returns valid snapshot without crashing`() {
+    fun `hardware telemetry sampler returns valid battery and ram snapshot without crashing`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val snapshot = HardwareTelemetrySampler.sample(app)
         assertTrue(snapshot.sampledAtMs > 0L)
-        assertTrue(snapshot.cpuCoreCount >= 1)
         assertTrue(snapshot.sdkInt > 0)
-        assertNotNull(snapshot.socModel)
+        assertTrue(snapshot.ramTotalMb >= 0L)
+        assertTrue(snapshot.androidRelease.startsWith("Android "))
+    }
+
+    @Test
+    fun `app resource metric formats network bytes, sandboxed fallback, and status bar ram`() {
+        val sandboxed = AppResourceMetric(
+            packageName = "com.example.chat",
+            appName = "Chat",
+            totalToday = 10,
+            allowedToday = 4,
+            heldToday = 6,
+            totalPayloadBytes = 4096L,
+            totalBitmapBytes = 24_576L,
+            totalEstimatedRamBytes = 520_192L,
+            totalWakeWeight = 20,
+            estimatedBatteryDrainMah = 0.08f,
+            estimatedBatterySavedMah = 0.12f,
+            uidNetworkBytes = 0L,
+            hasSandboxedNetwork = true,
+        )
+        assertEquals("OS-sandboxed", sandboxed.formatNetworkLabel())
+        assertTrue(sandboxed.totalRamKb > 500f)
+        assertEquals(60, sandboxed.quietRatePercent)
+
+        val measuredNet = sandboxed.copy(uidNetworkBytes = 2048L, hasSandboxedNetwork = false)
+        assertEquals("2.0 KB", measuredNet.formatNetworkLabel())
     }
 
     @Test

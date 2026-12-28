@@ -1,7 +1,6 @@
 package com.example.data
 
 import androidx.compose.ui.graphics.Color
-import com.example.ui.theme.ThemeMode
 import com.example.util.HealthCheckReport
 
 enum class MainTab(val label: String) {
@@ -366,7 +365,6 @@ data class NotiCapUiState(
     val focusDurationMinutes: Int = 0,
     val globalDefaultLimit: Int = 3,
     val globalDefaultWindow: LimitWindow = LimitWindow.DAY,
-    val themeMode: ThemeMode = ThemeMode.DARK,
     val hyperOsProfile: HyperOsProfile = HyperOsProfile.UNIVERSAL,
     val activePreset: CapPreset? = null,
     val apps: List<ManagedApp> = emptyList(),
@@ -387,12 +385,14 @@ data class NotiCapUiState(
     val healthCheckReport: HealthCheckReport = HealthCheckReport(),
     val isTestingListener: Boolean = false,
     val repeatBreakthroughEnabled: Boolean = true,
-    val calmModeEnabled: Boolean = false,
     val autoPurgeDays: Int = 30,
     val smartDigestEnabled: Boolean = true,
     val telemetryPollInterval: TelemetryPollInterval = TelemetryPollInterval.BALANCED,
     val entitlement: EntitlementSnapshot = EntitlementSnapshot(),
     val hardwareTelemetry: HardwareTelemetrySnapshot = HardwareTelemetrySnapshot(),
+    val appResourceMetricsToday: List<AppResourceMetric> = emptyList(),
+    val appResourceMetrics7d: List<AppResourceMetric> = emptyList(),
+    val leaderboardSort: LeaderboardSort = LeaderboardSort.TOTAL_ALERTS,
     val dailyStats: List<DailyStat> = emptyList(),
     val analyticsSummary: AnalyticsSummary = AnalyticsSummary(),
     val engineStats: EnginePrecisionStats = EnginePrecisionStats(),

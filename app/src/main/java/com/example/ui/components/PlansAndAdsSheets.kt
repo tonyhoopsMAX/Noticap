@@ -189,7 +189,7 @@ fun PlansAndDevSheet(
                         )
                         val highlights = when (tier) {
                             PlanTier.FREE -> listOf("10 capped apps", "5h/day capping + midnight reset", "3 rewarded ads/day")
-                            PlanTier.DAILY_PASS -> listOf("Unlimited apps for 24h", "Nonstop 24h capping", "Deep SoC & thermal snapshot")
+                            PlanTier.DAILY_PASS -> listOf("Unlimited apps for 24h", "Nonstop 24h capping", "Per-app Net, RAM & Battery metrics")
                             PlanTier.MONTHLY_PRO -> listOf("Unlimited apps & nonstop capping", "7-day analytics + backup/restore", "CSV/JSON export + smart digests")
                             PlanTier.ANNUAL_PRO -> listOf("Everything in Monthly Pro", "Custom 1s/3s/5s polling speeds", "All 5 profiles + 90-day logs")
                         }

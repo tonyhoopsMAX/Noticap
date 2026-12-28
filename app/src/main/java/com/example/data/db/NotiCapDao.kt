@@ -184,7 +184,16 @@ interface NotiCapDao {
 
     @Query(
         "UPDATE notification_events SET sbnKey = :sbnKey, bundledCount = :count, " +
-            "preview = :preview, timestampMs = :ts, holdReason = :holdReason, isRead = 0 WHERE id = :id",
+            "preview = :preview, timestampMs = :ts, holdReason = :holdReason, isRead = 0, " +
+            "payloadBytes = payloadBytes + :payloadDelta, " +
+            "bitmapBytes = bitmapBytes + :bitmapDelta, " +
+            "estimatedRamBytes = estimatedRamBytes + :ramDelta, " +
+            "wakeWeight = wakeWeight + :wakeDelta, " +
+            "uidNetDeltaBytes = CASE " +
+            "WHEN :netDelta >= 0 AND uidNetDeltaBytes < 0 THEN :netDelta " +
+            "WHEN :netDelta > 0 AND uidNetDeltaBytes >= 0 THEN uidNetDeltaBytes + :netDelta " +
+            "ELSE uidNetDeltaBytes END " +
+            "WHERE id = :id",
     )
     suspend fun updateBundledHeldEvent(
         id: Long,
@@ -193,11 +202,25 @@ interface NotiCapDao {
         preview: String,
         ts: Long,
         holdReason: String?,
+        payloadDelta: Int = 0,
+        bitmapDelta: Int = 0,
+        ramDelta: Int = 0,
+        wakeDelta: Int = 1,
+        netDelta: Long = -1L,
     )
 
     @Query(
         "UPDATE notification_events SET sbnKey = :sbnKey, duplicateCount = :dupCount, " +
-            "duplicateTimestampsCsv = :timestampsCsv, timestampMs = :ts, holdReason = :holdReason, isRead = 0 WHERE id = :id",
+            "duplicateTimestampsCsv = :timestampsCsv, timestampMs = :ts, holdReason = :holdReason, isRead = 0, " +
+            "payloadBytes = payloadBytes + :payloadDelta, " +
+            "bitmapBytes = bitmapBytes + :bitmapDelta, " +
+            "estimatedRamBytes = estimatedRamBytes + :ramDelta, " +
+            "wakeWeight = wakeWeight + :wakeDelta, " +
+            "uidNetDeltaBytes = CASE " +
+            "WHEN :netDelta >= 0 AND uidNetDeltaBytes < 0 THEN :netDelta " +
+            "WHEN :netDelta > 0 AND uidNetDeltaBytes >= 0 THEN uidNetDeltaBytes + :netDelta " +
+            "ELSE uidNetDeltaBytes END " +
+            "WHERE id = :id",
     )
     suspend fun incrementDuplicateHeldEvent(
         id: Long,
@@ -206,6 +229,11 @@ interface NotiCapDao {
         timestampsCsv: String,
         ts: Long,
         holdReason: String?,
+        payloadDelta: Int = 0,
+        bitmapDelta: Int = 0,
+        ramDelta: Int = 0,
+        wakeDelta: Int = 1,
+        netDelta: Long = -1L,
     )
 
     @Query("UPDATE notification_events SET inHeldInbox = 0 WHERE inHeldInbox = 1 AND isPinned = 0 AND timestampMs < :cutoffMs")

@@ -84,7 +84,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // This makes it easy to add them back in the future if needed.
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
-  // implementation(platform(libs.firebase.bom)) // NotiCap Lite is 100% offline
+  // implementation(platform(libs.firebase.bom)) // Local-first in NotiCap Next
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
   // implementation(libs.androidx.camera.camera2)
@@ -97,23 +97,23 @@ dependencies {
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
   implementation(libs.androidx.compose.ui.tooling.preview)
-  // implementation(libs.androidx.biometric) // Removed in NotiCap Lite
+  // implementation(libs.androidx.biometric) // Unused in NotiCap Next
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
-  // implementation(libs.androidx.fragment.ktx) // MainActivity uses ComponentActivity in Lite
-  // implementation(libs.androidx.work.runtime.ktx) // Removed scheduled digests in Lite
+  // implementation(libs.androidx.fragment.ktx) // MainActivity uses ComponentActivity
+  // implementation(libs.androidx.work.runtime.ktx) // Local live scheduling handles digests
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   // implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.room.runtime)
-  // implementation(libs.coil.compose) // 100% offline, no remote images in Lite
+  // implementation(libs.coil.compose) // 100% local, no remote images
   // implementation(libs.converter.moshi)
   // implementation(libs.firebase.ai)
   // implementation(libs.firebase.firestore)
 
-  // Firebase Auth and Google Sign-In removed in NotiCap Lite (100% offline)
+  // Firebase Auth and Google Sign-In disabled in NotiCap Next (100% on-device storage)
   // implementation(libs.firebase.auth)
   // implementation(libs.androidx.credentials)
   // implementation(libs.androidx.credentials.play.services)

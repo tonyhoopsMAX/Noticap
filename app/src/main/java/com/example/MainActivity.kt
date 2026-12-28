@@ -24,6 +24,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,17 +38,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.CapPreviewSummary
 import com.example.data.MainTab
+import com.example.data.RewardedAdReward
 import com.example.ui.components.FloatingToastPill
 import com.example.ui.components.GuideHandbookSheet
 import com.example.ui.components.HeadsUpNotificationBanner
 import com.example.ui.components.IndieTermsSheet
-import com.example.ui.components.LocalCalmMode
 import com.example.ui.components.NotiCapBottomBar
-import com.example.ui.components.RuleTestSheet
-import androidx.compose.runtime.rememberCoroutineScope
-import com.example.data.RewardedAdReward
 import com.example.ui.components.PlansAndDevSheet
 import com.example.ui.components.RewardedAdPreviewSheet
+import com.example.ui.components.RuleTestSheet
 import com.example.ui.components.SlotLimitDialog
 import com.example.ui.screens.AppDetailScreen
 import com.example.ui.screens.AppsScreen
@@ -66,12 +65,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val viewModel: NotiCapViewModel = viewModel()
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-            CompositionLocalProvider(LocalCalmMode provides state.calmModeEnabled) {
-                NotiCapTheme(themeMode = state.themeMode) {
-                    NotiCapNextRoot(viewModel = viewModel)
-                }
+            NotiCapTheme {
+                NotiCapNextRoot(viewModel = viewModel)
             }
         }
     }
@@ -365,6 +360,8 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
                                         state = state,
                                         onRefreshNow = viewModel::refreshHardwareTelemetryNow,
                                         onChangePollInterval = viewModel::setTelemetryPollInterval,
+                                        onLeaderboardSortChange = viewModel::setLeaderboardSort,
+                                        onOpenAppDetail = viewModel::openAppDetail,
                                         onOpenPlans = { viewModel.setPlansSheetOpen(true) },
                                         onWatchAdForMetricsPeek = { viewModel.requestRewardedAd(RewardedAdReward.METRICS_PEEK_24H) },
                                         onExportCsv = { exportCsvLauncher.launch("noticap_next_metrics.csv") },
@@ -375,8 +372,6 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
                                         onUpdateGlobalDefault = viewModel::updateGlobalDefault,
                                         onApplyGlobalToManual = viewModel::applyGlobalDefaultToManualApps,
                                         onApplyPreset = viewModel::applyCapPreset,
-                                        onSetThemeMode = viewModel::setThemeMode,
-                                        onSetCalmMode = viewModel::setCalmModeEnabled,
                                         onSetRepeatBreakthrough = viewModel::setGlobalRepeatBreakthrough,
                                         onSetAutoPurgeDays = viewModel::setAutoPurgeDays,
                                         onSetHyperOsProfile = viewModel::setHyperOsProfile,

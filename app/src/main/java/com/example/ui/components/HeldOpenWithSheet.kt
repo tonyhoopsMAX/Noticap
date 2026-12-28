@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.outlined.Done
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Snooze
@@ -98,7 +98,6 @@ fun HeldOpenWithSheet(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val calmMode = LocalCalmMode.current
     val semantic = LocalSemanticColors.current
     val appName = app?.name ?: notification.appId
     val numericId = remember(notification.id) { notification.id.toLongOrNull() }
@@ -162,7 +161,7 @@ fun HeldOpenWithSheet(
                 Row {
                     IconButton(
                         onClick = {
-                            if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onTogglePin()
                         },
                         modifier = Modifier.testTag("open_with_pin_button"),
@@ -182,7 +181,7 @@ fun HeldOpenWithSheet(
                                     "${notification.sender}\n${notification.preview}",
                                 ),
                             )
-                            if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onCopiedText()
                         },
                         modifier = Modifier.testTag("open_with_copy_button"),
@@ -320,7 +319,7 @@ fun HeldOpenWithSheet(
 
             Button(
                 onClick = {
-                    if (!calmMode) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onOpenWithApp(hasExactIntent, removeAfterOpen, context)
                     onDismiss()
                 },
@@ -332,7 +331,7 @@ fun HeldOpenWithSheet(
                     .testTag("open_with_originating_app_button"),
             ) {
                 Icon(
-                    imageVector = if (hasExactIntent) Icons.Outlined.NotificationsActive else Icons.Outlined.OpenInNew,
+                    imageVector = if (hasExactIntent) Icons.Outlined.NotificationsActive else Icons.AutoMirrored.Outlined.OpenInNew,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )

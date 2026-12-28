@@ -73,7 +73,7 @@ fun TemporaryPassCard(
     }
 
     Surface(
-        shape = wobbleShape(20.dp),
+        shape = RoundedCornerShape(20.dp),
         color = if (app.isTempPassActive) semantic.allowedContainer else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             1.dp,
@@ -182,7 +182,7 @@ fun ChannelCapsCard(
     onDeleteChannelCap: (Long) -> Unit,
 ) {
     Surface(
-        shape = wobbleShape(20.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().testTag("channel_caps_card"),
@@ -298,7 +298,7 @@ fun RepeatBreakthroughToggleCard(
     onToggle: (Boolean) -> Unit,
 ) {
     Surface(
-        shape = wobbleShape(20.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),

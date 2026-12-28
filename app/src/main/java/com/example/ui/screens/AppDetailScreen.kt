@@ -70,7 +70,6 @@ import com.example.ui.components.ChannelCapsCard
 import com.example.ui.components.ExpressiveWavyProgress
 import com.example.ui.components.RepeatBreakthroughToggleCard
 import com.example.ui.components.TemporaryPassCard
-import com.example.ui.components.wobbleShape
 import com.example.ui.theme.LocalSemanticColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -194,7 +193,7 @@ fun AppDetailScreen(
                     val s = app.signals
                     val learningRatio = (s.learningDaysElapsed.toFloat() / learningPeriodDays.toFloat()).coerceIn(0f, 1f)
                     Surface(
-                        shape = wobbleShape(22.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = semantic.exceptionContainer,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth(),
@@ -411,7 +410,7 @@ fun AppDetailScreen(
                             OverflowAction.entries.forEach { action ->
                                 val selected = app.overflowAction == action
                                 Surface(
-                                    shape = wobbleShape(14.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     color = if (selected) {
                                         MaterialTheme.colorScheme.primaryContainer
                                     } else {
@@ -651,7 +650,7 @@ private fun DetailCard(
     content: @Composable () -> Unit,
 ) {
     Surface(
-        shape = wobbleShape(20.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),

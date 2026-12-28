@@ -59,6 +59,12 @@ data class NotificationEventEntity(
     val duplicateCount: Int = 1,
     val duplicateTimestampsCsv: String = "",
     val channelTag: String = "",
+    // Per-notification status-bar resource telemetry
+    val payloadBytes: Int = 0,
+    val bitmapBytes: Int = 0,
+    val estimatedRamBytes: Int = 0,
+    val wakeWeight: Int = 1,
+    val uidNetDeltaBytes: Long = -1L,
 )
 
 @Entity(
