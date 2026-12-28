@@ -34,8 +34,6 @@ import java.util.Locale
 
 class NotiCapListenerService : NotificationListenerService() {
 
-    private const val TAG = "NotiCapListener"
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var repository: NotiCapRepository
 
@@ -317,6 +315,7 @@ class NotiCapListenerService : NotificationListenerService() {
     }
 
     companion object {
+        private const val TAG = "NotiCapListener"
         const val EXTRA_HEALTH_PROBE = "com.example.NOTICAP_HEALTH_PROBE"
         const val EXTRA_HEALTH_SENT_AT_MS = "com.example.NOTICAP_HEALTH_SENT_AT_MS"
         private val _isConnected = MutableStateFlow(false)
