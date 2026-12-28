@@ -265,17 +265,16 @@ jobs:
 
       - name: Build Debug APK
         if: steps.meta.outputs.build_type == 'debug'
-        # pipefail so the Gradle exit code survives the tee into the log file
-        run: ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace 2>&1 | tee /tmp/assemble.log
-        shell: bash
-
-      - name: Print APK build errors
-        if: failure() && steps.meta.outputs.build_type == 'debug'
         run: |
-          echo "===== assembleDebug failure detail ====="
-          grep -nE "^e: |error:|FAILURE|What went wrong|Caused by|Execution failed|> Task .*FAILED|A problem occurred" /tmp/assemble.log | head -60
-          echo "===== tail ====="
-          tail -60 /tmp/assemble.log
+          set -o pipefail
+          ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace 2>&1 | tee /tmp/assemble.log
+
+      - name: Print APK build output
+        # Always runs, so the output is visible whether or not the build succeeded.
+        if: always() && steps.meta.outputs.build_type == 'debug'
+        run: |
+          echo "===== assembleDebug output (last 120 lines) ====="
+          tail -120 /tmp/assemble.log || echo "(no log file produced)"
 
       - name: Build Release APK
         if: steps.meta.outputs.build_type == 'release'
