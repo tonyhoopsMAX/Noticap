@@ -269,12 +269,22 @@ jobs:
           set -o pipefail
           ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace 2>&1 | tee /tmp/assemble.log
 
-      - name: Print APK build output
-        # Always runs, so the output is visible whether or not the build succeeded.
+      - name: Collect build log
         if: always() && steps.meta.outputs.build_type == 'debug'
         run: |
+          mkdir -p build-logs
+          cp /tmp/assemble.log build-logs/assembleDebug.log 2>/dev/null || echo "(no log produced)" > build-logs/assembleDebug.log
           echo "===== assembleDebug output (last 120 lines) ====="
-          tail -120 /tmp/assemble.log || echo "(no log file produced)"
+          tail -120 build-logs/assembleDebug.log
+
+      - name: Upload build log
+        if: always() && steps.meta.outputs.build_type == 'debug'
+        uses: actions/upload-artifact@v4
+        with:
+          name: assemble-debug-log
+          path: build-logs/assembleDebug.log
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Build Release APK
         if: steps.meta.outputs.build_type == 'release'
