@@ -16,7 +16,7 @@ android {
     applicationId = "com.aistudio.noticap.qrvkzm"
     minSdk = 24
     targetSdk = 37
-    versionCode = 91
+    versionCode = 92
     versionName = "0.9.0-next"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.MainActivity
@@ -19,6 +20,7 @@ import com.example.data.db.NotiCapRepository
 import com.example.util.DeviceIntegration
 import com.example.util.HardwareTelemetrySampler
 import com.example.util.HealthCheckHelper
+import com.example.util.NotifResourceFootprint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -132,11 +134,24 @@ class NotiCapListenerService : NotificationListenerService() {
         val postTime = sbn.postTime
         val isSensitiveRedacted = isLikelySensitiveRedacted(notification, sender, rawText)
         val isDefaultSmsApp = isDefaultSmsPackage(applicationContext, pkg)
-        val footprint = HardwareTelemetrySampler.measureNotificationFootprint(
-            context = applicationContext,
-            sbn = sbn,
-            notification = notification,
-        )
+        // Telemetry is strictly best-effort. A measurement failure must never take down
+        // the notification listener, so fall back to a zeroed footprint instead.
+        val footprint = try {
+            HardwareTelemetrySampler.measureNotificationFootprint(
+                context = applicationContext,
+                sbn = sbn,
+                notification = notification,
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Notification footprint measurement failed; using a zeroed footprint", e)
+            NotifResourceFootprint(
+                payloadBytes = 0,
+                bitmapBytes = 0,
+                estimatedRamBytes = 0,
+                wakeWeight = 1,
+                uidNetDeltaBytes = -1L,
+            )
+        }
 
         scope.launch {
             val decision = repository.evaluateIncomingNotification(
@@ -300,6 +315,7 @@ class NotiCapListenerService : NotificationListenerService() {
     }
 
     companion object {
+        private const val TAG = "NotiCapListener"
         const val EXTRA_HEALTH_PROBE = "com.example.NOTICAP_HEALTH_PROBE"
         const val EXTRA_HEALTH_SENT_AT_MS = "com.example.NOTICAP_HEALTH_SENT_AT_MS"
         private val _isConnected = MutableStateFlow(false)
