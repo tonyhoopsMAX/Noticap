@@ -40,6 +40,17 @@ object HardwareTelemetrySampler {
     /** Conservative estimate for one SystemUI-inflated notification icon. */
     private const val STANDARD_LARGE_ICON_BYTES = 12 * 1024
 
+    /**
+     * Image-bearing notification extras.
+     *
+     * Notification.EXTRA_LARGE_ICON_BIG is @hide in AOSP and is not part of the
+     * public SDK, so it cannot be referenced from an app and is not read here.
+     */
+    private val IMAGE_EXTRA_KEYS = listOf(
+        Notification.EXTRA_PICTURE,
+        Notification.EXTRA_LARGE_ICON,
+    )
+
     fun sample(context: Context): HardwareTelemetrySnapshot {
         val batteryIntent = runCatching {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -209,20 +220,13 @@ object HardwareTelemetrySampler {
         var bitmapBytes = 0
         var sawIcon = false
         if (extras != null) {
-            // EXTRA_LARGE_ICON and EXTRA_PICTURE are polymorphic: they hold an
-            // android.graphics.drawable.Icon from API 23 / API 31 onward
-            // (Notification.Builder.setLargeIcon wraps bitmaps via Icon.createWithBitmap),
-            // and a raw Bitmap on older platforms. The reified getParcelable<Bitmap>()
-            // helper compiles to an unchecked cast, so reading either key as a Bitmap
-            // throws ClassCastException whenever the framework returns an Icon.
-            for (key in listOf(Notification.EXTRA_PICTURE, Notification.EXTRA_LARGE_ICON)) {
-                when (val image = extras.extraAsAny(key)) {
-                    is Bitmap -> if (!image.isRecycled) {
-                        bitmapBytes += image.allocationByteCount.coerceAtLeast(0)
-                    }
-                    is Icon -> sawIcon = true
-                    else -> Unit
-                }
+            // These extras are polymorphic, so they are read as Any and type-checked.
+            // The reified getParcelable<Bitmap>() helper compiles to an unchecked cast
+            // and throws ClassCastException whenever the framework returns an Icon.
+            for (key in IMAGE_EXTRA_KEYS) {
+                val image = extras.extraAsAny(key)
+                if (image is Icon) sawIcon = true
+                bitmapBytes += imageFootprintBytes(image)
             }
         }
         // Measuring an Icon properly means decoding it, which is too expensive to do for
@@ -280,6 +284,20 @@ object HardwareTelemetrySampler {
         } else {
             getParcelable(key)
         }
+
+    /**
+     * Bytes attributed to a single notification image extra.
+     *
+     * Never casts blindly and never throws: an unknown or null value contributes 0,
+     * a recycled bitmap contributes 0, and an Icon is estimated rather than decoded
+     * (decoding allocates a bitmap per notification and Icon.loadDrawable can itself
+     * throw).
+     */
+    private fun imageFootprintBytes(image: Any?): Int = when (image) {
+        is Bitmap -> if (image.isRecycled) 0 else image.allocationByteCount.coerceAtLeast(0)
+        is Icon -> STANDARD_LARGE_ICON_BYTES
+        else -> 0
+    }
 
     private fun measureUidTrafficDelta(context: Context, packageName: String): Long {
         val uid = runCatching {
