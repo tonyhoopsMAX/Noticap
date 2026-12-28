@@ -19,12 +19,16 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.data.CapPreset
 import com.example.data.HyperOsProfile
 import com.example.data.LimitWindow
@@ -47,8 +52,11 @@ import com.example.ui.components.ExpressiveSectionLabel
 import com.example.ui.components.ExpressiveSettingRow
 import com.example.ui.components.ExpressiveSettingSwitchRow
 import com.example.ui.components.SegmentedPosition
+import com.example.ui.theme.AppFontStyle
 import com.example.ui.theme.LocalSemanticColors
+import com.example.util.AppLanguage
 import com.example.util.DeviceIntegration
+import com.example.util.LocalAppStrings
 
 @Composable
 fun SettingsScreen(
@@ -70,8 +78,14 @@ fun SettingsScreen(
     onSetSmartDigest: (Boolean) -> Unit = {},
     onExportBackup: () -> Unit = {},
     onImportBackup: () -> Unit = {},
+    onOpenLady: () -> Unit = {},
+    onOpenShizuku: () -> Unit = {},
+    onOpenAppVersion: () -> Unit = {},
+    onSelectLanguage: (AppLanguage) -> Unit = {},
+    onSelectFontStyle: (AppFontStyle) -> Unit = {},
 ) {
     val semantic = LocalSemanticColors.current
+    val strings = LocalAppStrings.current
     var activeSheet by rememberSaveable { mutableStateOf<SettingsSheetType?>(null) }
 
     val checklistDone = state.checklist.completedCount(state.hyperOsProfile)
@@ -87,9 +101,26 @@ fun SettingsScreen(
     ) {
         item(key = "settings_header") {
             Text(
-                text = "Settings",
+                text = strings.settingsTitle,
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+
+        // Lady AI Troubleshooter & Auto-Fix
+        item(key = "settings_lady_card") {
+            ExpressiveSettingRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = "Lady · AI Troubleshooter",
+                subtitle = "Diagnose broken permissions, listener drops & run safe auto-fixes",
+                position = SegmentedPosition.SINGLE,
+                iconBg = MaterialTheme.colorScheme.primaryContainer,
+                iconTint = MaterialTheme.colorScheme.primary,
+                badgeText = "AI",
+                badgeBg = MaterialTheme.colorScheme.primaryContainer,
+                badgeFg = MaterialTheme.colorScheme.primary,
+                onClick = onOpenLady,
+                modifier = Modifier.testTag("settings_row_lady"),
             )
         }
 
@@ -211,11 +242,29 @@ fun SettingsScreen(
                     icon = Icons.Outlined.Science,
                     title = "Test filtering rules locally",
                     subtitle = "Simulate incoming alerts, VIPs, and OTPs safely",
-                    position = SegmentedPosition.BOTTOM,
+                    position = SegmentedPosition.MIDDLE,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurface,
                     onClick = onOpenRuleTester,
                     modifier = Modifier.testTag("open_rule_tester_button"),
+                )
+                ExpressiveSettingRow(
+                    icon = Icons.Outlined.Terminal,
+                    title = "Shizuku & elevated pairing",
+                    subtitle = buildString {
+                        append(state.shizukuMode.label)
+                        if (state.shizukuStatus.rootBinaryDetected) append(" · Root detected")
+                        else if (state.shizukuStatus.shizukuInstalled) append(" · Shizuku installed")
+                        else append(" · Wireless debug or Root")
+                    },
+                    position = SegmentedPosition.BOTTOM,
+                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    badgeText = if (state.shizukuStatus.rootBinaryDetected) "Root" else if (state.shizukuStatus.shizukuInstalled) "Ready" else "Pair",
+                    badgeBg = if (state.shizukuStatus.rootBinaryDetected) semantic.warningContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    badgeFg = if (state.shizukuStatus.rootBinaryDetected) semantic.onWarningContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onOpenShizuku,
+                    modifier = Modifier.testTag("settings_row_shizuku"),
                 )
             }
         }
@@ -225,13 +274,23 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 ExpressiveSectionLabel(title = "QoL & longevity")
                 Spacer(modifier = Modifier.height(6.dp))
+                ExpressiveSettingRow(
+                    icon = Icons.Outlined.Translate,
+                    title = "${strings.languageLabel} & ${strings.fontStyleLabel.lowercase()}",
+                    subtitle = "${state.appLanguage.nativeLabel} · ${state.appFontStyle.label}",
+                    position = SegmentedPosition.TOP,
+                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    onClick = { activeSheet = SettingsSheetType.LANGUAGE_FONT },
+                    modifier = Modifier.testTag("settings_row_language_font"),
+                )
                 ExpressiveSettingSwitchRow(
                     icon = Icons.Outlined.Layers,
                     title = "Smart digest bundles",
                     subtitle = "Group overflow alerts into quiet low-priority summaries",
                     checked = state.smartDigestEnabled,
                     onCheckedChange = onSetSmartDigest,
-                    position = SegmentedPosition.TOP,
+                    position = SegmentedPosition.MIDDLE,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurface,
                 )
@@ -299,11 +358,24 @@ fun SettingsScreen(
                     icon = Icons.Rounded.PlayCircleOutline,
                     title = "Setup walkthrough",
                     subtitle = "Revisit starter profile and battery tips",
-                    position = SegmentedPosition.BOTTOM,
+                    position = SegmentedPosition.MIDDLE,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurface,
                     onClick = onReplayOnboarding,
                     modifier = Modifier.testTag("replay_onboarding_button"),
+                )
+                ExpressiveSettingRow(
+                    icon = Icons.Outlined.Info,
+                    title = "App version",
+                    subtitle = "NotiCap Next v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · Licenses & updates",
+                    position = SegmentedPosition.BOTTOM,
+                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    badgeText = "v${BuildConfig.VERSION_NAME}",
+                    badgeBg = MaterialTheme.colorScheme.primaryContainer,
+                    badgeFg = MaterialTheme.colorScheme.primary,
+                    onClick = onOpenAppVersion,
+                    modifier = Modifier.testTag("settings_row_app_version"),
                 )
             }
         }
@@ -359,6 +431,8 @@ fun SettingsScreen(
             onToggleChecklist = onToggleChecklist,
             onRequestPostNotifPermission = onRequestPostNotifPermission,
             onOpenOemBatterySaver = onOpenOemBatterySaver,
+            onSelectLanguage = onSelectLanguage,
+            onSelectFontStyle = onSelectFontStyle,
         )
     }
 }

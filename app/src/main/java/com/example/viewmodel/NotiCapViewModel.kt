@@ -5,6 +5,11 @@ import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.ai.LadyChatMessage
+import com.example.ai.LadyDiagnosticEngine
+import com.example.ai.LadyFixActionId
+import com.example.ai.LadyRecommendedAction
 import com.example.data.ActiveBanner
 import com.example.data.AppCategory
 import com.example.data.AppMode
@@ -48,10 +53,18 @@ import com.example.data.NextPlanConstants
 import com.example.data.PlanTier
 import com.example.data.RewardedAdReward
 import com.example.data.TelemetryPollInterval
+import com.example.ui.theme.AppFontStyle
+import com.example.util.AppLanguage
 import com.example.util.HardwareTelemetrySampler
+import com.example.util.ShizukuHelper
+import com.example.util.ShizukuMode
+import com.example.util.UpdateCheckResult
+import com.example.util.UpdateChecker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,9 +87,12 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
 
     private val appContext = application.applicationContext
     private val repository = NotiCapRepository(appContext)
+    private val ladyEngine = LadyDiagnosticEngine()
 
     private val _uiState = MutableStateFlow(NotiCapUiState())
     val uiState: StateFlow<NotiCapUiState> = _uiState.asStateFlow()
+    private var ladySeq = 1L
+    private var hasAutoCheckedUpdates = false
 
     private var focusJob: Job? = null
     private var bannerJob: Job? = null
@@ -105,6 +121,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         observePersistedState()
         observeChannelCaps()
         refreshHardwareTelemetryNow()
+        refreshShizukuStatus()
     }
 
     private fun observeChannelCaps() {
@@ -277,6 +294,11 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                             appResourceMetrics7d = snap.appResourceMetrics7d,
                             analyticsSummary = snap.analyticsSummary,
                             engineStats = snap.engineStats,
+                            appLanguage = prefs.appLanguage,
+                            appFontStyle = prefs.appFontStyle,
+                            autoUpdateEnabled = prefs.autoUpdateEnabled,
+                            shizukuMode = prefs.shizukuMode,
+                            lastSeenChangelogVersion = prefs.lastSeenChangelogVersion,
                             isReady = true,
                         )
                     }
@@ -284,6 +306,10 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                         startFocusTicker(prefs.focusEndTimeMs)
                     }
                     syncFreeSessionTicker(snap.entitlement, prefs.masterEnabled)
+                    if (prefs.onboardingDone && prefs.autoUpdateEnabled && !hasAutoCheckedUpdates) {
+                        hasAutoCheckedUpdates = true
+                        checkForUpdates(silentIfCurrent = true)
+                    }
                 }
         }
     }
@@ -414,11 +440,358 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
 
     fun completeOnboarding() {
         viewModelScope.launch(Dispatchers.IO) {
-            repository.preferences.update { it.setOnboardingDone(true) }
-            withContext(Dispatchers.Main) {
-                _uiState.update { it.copy(currentTab = MainTab.HOME, selectedAppId = null) }
-                showToast("NotiCap Next is ready · Dev Monthly active")
+            repository.preferences.update {
+                it.setOnboardingDone(true)
+                it.setLastSeenChangelogVersion(BuildConfig.VERSION_NAME)
             }
+            withContext(Dispatchers.Main) {
+                _uiState.update {
+                    it.copy(
+                        currentTab = MainTab.HOME,
+                        selectedAppId = null,
+                        showPostSetupChangelog = true,
+                        lastSeenChangelogVersion = BuildConfig.VERSION_NAME,
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissPostSetupChangelog() {
+        _uiState.update { it.copy(showPostSetupChangelog = false) }
+    }
+
+    // --- Languages & Fonts ---
+    fun setAppLanguage(language: AppLanguage) {
+        _uiState.update { it.copy(appLanguage = language) }
+        viewModelScope.launch {
+            repository.preferences.update { it.setAppLanguage(language) }
+            showToast("Language: ${language.nativeLabel}")
+        }
+    }
+
+    fun setAppFontStyle(style: AppFontStyle) {
+        _uiState.update { it.copy(appFontStyle = style) }
+        viewModelScope.launch {
+            repository.preferences.update { it.setAppFontStyle(style) }
+            showToast("Font: ${style.label}")
+        }
+    }
+
+    // --- App Version, Licenses & Updates ---
+    fun setAppVersionScreenOpen(open: Boolean) {
+        _uiState.update { it.copy(showAppVersionScreen = open) }
+    }
+
+    fun setAutoUpdateEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(autoUpdateEnabled = enabled) }
+        viewModelScope.launch {
+            repository.preferences.update { it.setAutoUpdateEnabled(enabled) }
+            showToast(if (enabled) "Auto-update checks enabled" else "Auto-update checks disabled")
+        }
+    }
+
+    fun checkForUpdates(silentIfCurrent: Boolean = false) {
+        if (_uiState.value.updateCheckResult is UpdateCheckResult.Checking) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(updateCheckResult = UpdateCheckResult.Checking) }
+            val result = UpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
+            _uiState.update { it.copy(updateCheckResult = result) }
+            when (result) {
+                is UpdateCheckResult.UpdateAvailable ->
+                    showToast("Update available: v${result.latestVersion}")
+                is UpdateCheckResult.UpToDate -> if (!silentIfCurrent) {
+                    showToast("You're up to date on v${result.currentVersion}")
+                }
+                is UpdateCheckResult.Error -> if (!silentIfCurrent) {
+                    showToast(result.message)
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun openExternalUrl(url: String) {
+        val ok = DeviceIntegration.openUrl(appContext, url)
+        if (!ok) showToast("Couldn't open link")
+    }
+
+    // --- Shizuku Wireless Debugging & Root ---
+    fun setShizukuSheetOpen(open: Boolean) {
+        _uiState.update { it.copy(showShizukuSheet = open) }
+        if (open) refreshShizukuStatus()
+    }
+
+    fun setShizukuMode(mode: ShizukuMode) {
+        _uiState.update { it.copy(shizukuMode = mode) }
+        viewModelScope.launch {
+            repository.preferences.update { it.setShizukuMode(mode) }
+            showToast("Pairing mode: ${mode.label}")
+        }
+    }
+
+    fun refreshShizukuStatus() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val prevOutput = _uiState.value.shizukuStatus.lastProbeOutput
+            val snap = ShizukuHelper.inspectStatus(appContext).copy(lastProbeOutput = prevOutput)
+            _uiState.update { it.copy(shizukuStatus = snap) }
+        }
+    }
+
+    fun openDeveloperOptions() {
+        if (!ShizukuHelper.openDeveloperOptions(appContext)) {
+            showToast("Open Settings → System → Developer options")
+        }
+    }
+
+    fun openShizukuOrGuide() {
+        if (!ShizukuHelper.openShizukuOrGuide(appContext)) {
+            showToast("Couldn't open Shizuku")
+        }
+    }
+
+    fun probeRootIdentity() {
+        if (_uiState.value.isShizukuBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isShizukuBusy = true) }
+            val result = ShizukuHelper.probeRootIdentity()
+            val message = result.getOrElse { it.message ?: "Root check failed." }
+            _uiState.update {
+                it.copy(
+                    isShizukuBusy = false,
+                    shizukuStatus = it.shizukuStatus.copy(
+                        lastProbeOutput = message,
+                        checkedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
+            showToast(if (result.isSuccess) "Root verified" else "Root unavailable")
+        }
+    }
+
+    fun startShizukuViaRoot() {
+        if (_uiState.value.isShizukuBusy) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isShizukuBusy = true) }
+            val result = ShizukuHelper.startShizukuViaRoot()
+            val message = result.getOrElse { it.message ?: "Couldn't start Shizuku via root." }
+            _uiState.update {
+                it.copy(
+                    isShizukuBusy = false,
+                    shizukuStatus = it.shizukuStatus.copy(
+                        lastProbeOutput = message,
+                        checkedAtMs = System.currentTimeMillis(),
+                    ),
+                )
+            }
+            showToast(if (result.isSuccess) "Shizuku start triggered" else "Start via root failed")
+        }
+    }
+
+    // --- Lady AI Troubleshooting & Auto-Fix ---
+    fun setLadySheetOpen(open: Boolean) {
+        _uiState.update { it.copy(showLadySheet = open) }
+        if (open) {
+            refreshDevicePermissions()
+            refreshShizukuStatus()
+        }
+    }
+
+    private fun buildLadyDiagnosticsSnapshot(): com.example.ai.LadyDiagnosticsSnapshot {
+        val s = _uiState.value
+        return com.example.ai.LadyDiagnosticsSnapshot(
+            masterEnabled = s.masterEnabled,
+            listenerPermissionGranted = s.listenerPermissionGranted,
+            serviceRunning = s.serviceRunning,
+            postNotifPermissionGranted = s.postNotifPermissionGranted,
+            batteryUnrestricted = s.batteryUnrestricted,
+            focusSecondsRemaining = s.focusSecondsRemaining,
+            oemProfileLabel = s.hyperOsProfile.label,
+            androidVersion = "Android ${android.os.Build.VERSION.RELEASE}",
+            sdkInt = android.os.Build.VERSION.SDK_INT,
+            planLabel = s.entitlement.activeLabel,
+            dailyLimitExhausted = s.entitlement.isDailyLimitExhausted,
+            cappedAppsCount = s.cappedAppsCount,
+            totalHeldToday = s.totalHeldRecordedToday,
+            totalAllowedToday = s.totalAllowedToday,
+            lastProbeLatencyMs = s.healthCheckReport.probeLatencyMs ?: s.engineStats.lastProbeLatencyMs,
+            shizukuInstalled = s.shizukuStatus.shizukuInstalled,
+            wirelessDebugEnabled = s.shizukuStatus.wirelessDebugEnabled,
+            rootBinaryDetected = s.shizukuStatus.rootBinaryDetected,
+            appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        )
+    }
+
+    fun runLadyDiagnosis() {
+        if (_uiState.value.isLadyThinking) return
+        val userMsgId = ladySeq++
+        _uiState.update {
+            it.copy(
+                isLadyThinking = true,
+                ladyMessages = it.ladyMessages + LadyChatMessage(
+                    id = userMsgId,
+                    isFromUser = true,
+                    text = "Run full diagnostic scan & suggest auto-fixes",
+                ),
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val snapshot = buildLadyDiagnosticsSnapshot()
+                val plan = ladyEngine.runStructuredDiagnosis(snapshot)
+                val replyText = "${plan.headline}\n${plan.summary}"
+                _uiState.update {
+                    it.copy(
+                        isLadyThinking = false,
+                        ladyLastStatusLevel = plan.statusLevel,
+                        ladyMessages = it.ladyMessages + LadyChatMessage(
+                            id = ladySeq++,
+                            isFromUser = false,
+                            text = replyText,
+                            actions = plan.actions,
+                        ),
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                android.util.Log.e("NotiCapViewModel", "Lady diagnosis timed out", e)
+                appendLadyError("Diagnosis timed out. Please check your connection and try again.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("NotiCapViewModel", "Lady diagnosis failed", e)
+                appendLadyError(e.localizedMessage ?: "Lady couldn't reach Firebase AI right now.")
+            }
+        }
+    }
+
+    fun askLady(question: String) {
+        val trimmed = question.trim()
+        if (trimmed.isEmpty() || _uiState.value.isLadyThinking) return
+        val historyBefore = _uiState.value.ladyMessages
+        val userMsg = LadyChatMessage(id = ladySeq++, isFromUser = true, text = trimmed)
+        val assistantMsgId = ladySeq++
+        _uiState.update {
+            it.copy(
+                isLadyThinking = true,
+                ladyMessages = it.ladyMessages + userMsg,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val snapshot = buildLadyDiagnosticsSnapshot()
+                var streamingAdded = false
+                val fullReply = ladyEngine.streamChatReply(
+                    history = historyBefore,
+                    userQuestion = trimmed,
+                    snapshot = snapshot,
+                ) { partial ->
+                    _uiState.update { state ->
+                        val updated = if (!streamingAdded) {
+                            streamingAdded = true
+                            state.ladyMessages + LadyChatMessage(
+                                id = assistantMsgId,
+                                isFromUser = false,
+                                text = partial,
+                            )
+                        } else {
+                            state.ladyMessages.map { msg ->
+                                if (msg.id == assistantMsgId) msg.copy(text = partial) else msg
+                            }
+                        }
+                        state.copy(ladyMessages = updated)
+                    }
+                }
+                _uiState.update { state ->
+                    val updated = if (!streamingAdded) {
+                        state.ladyMessages + LadyChatMessage(
+                            id = assistantMsgId,
+                            isFromUser = false,
+                            text = fullReply,
+                        )
+                    } else {
+                        state.ladyMessages.map { msg ->
+                            if (msg.id == assistantMsgId) msg.copy(text = fullReply) else msg
+                        }
+                    }
+                    state.copy(isLadyThinking = false, ladyMessages = updated)
+                }
+            } catch (e: TimeoutCancellationException) {
+                android.util.Log.e("NotiCapViewModel", "Lady chat timed out", e)
+                appendLadyError("Lady timed out. Please try again.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("NotiCapViewModel", "Lady chat failed", e)
+                appendLadyError(e.localizedMessage ?: "Lady encountered an AI error.")
+            }
+        }
+    }
+
+    private fun appendLadyError(message: String) {
+        _uiState.update {
+            it.copy(
+                isLadyThinking = false,
+                ladyMessages = it.ladyMessages + LadyChatMessage(
+                    id = ladySeq++,
+                    isFromUser = false,
+                    text = message,
+                    isError = true,
+                ),
+            )
+        }
+    }
+
+    fun executeLadyAction(
+        messageId: Long,
+        actionId: LadyFixActionId,
+        onRequestPostNotif: () -> Unit,
+    ) {
+        when (actionId) {
+            LadyFixActionId.ENABLE_MASTER -> toggleMaster(true)
+            LadyFixActionId.STOP_FOCUS -> stopFocus()
+            LadyFixActionId.REBIND_LISTENER -> fixServiceHealth()
+            LadyFixActionId.RUN_LIVE_PROBE -> runLiveHealthCheck()
+            LadyFixActionId.RESYNC_APPS -> resyncInstalledApps()
+            LadyFixActionId.OPEN_NOTIF_ACCESS -> openNotificationAccessSettings()
+            LadyFixActionId.OPEN_BATTERY_SETTINGS -> openOemBatterySaver()
+            LadyFixActionId.REQUEST_POST_NOTIF -> onRequestPostNotif()
+            LadyFixActionId.OPEN_SHIZUKU_PAIRING -> {
+                setLadySheetOpen(false)
+                setShizukuSheetOpen(true)
+            }
+            LadyFixActionId.OPEN_PLANS -> {
+                setLadySheetOpen(false)
+                setPlansSheetOpen(true)
+            }
+        }
+        _uiState.update { state ->
+            state.copy(
+                ladyMessages = state.ladyMessages.map { msg ->
+                    if (msg.id == messageId) {
+                        msg.copy(
+                            actions = msg.actions.map { act ->
+                                if (act.actionId == actionId) act.copy(applied = true) else act
+                            },
+                        )
+                    } else {
+                        msg
+                    }
+                },
+            )
+        }
+    }
+
+    fun autoFixAllSafeLadyActions(onRequestPostNotif: () -> Unit) {
+        val pending = _uiState.value.ladyMessages.flatMap { msg ->
+            msg.actions
+                .filter { it.actionId.isSafeAutoFix && !it.applied }
+                .map { msg.id to it.actionId }
+        }
+        pending.forEach { (msgId, actId) ->
+            executeLadyAction(msgId, actId, onRequestPostNotif)
+        }
+        if (pending.isNotEmpty()) {
+            showToast("Applied ${pending.size} safe auto-fix${if (pending.size == 1) "" else "es"}")
         }
     }
 

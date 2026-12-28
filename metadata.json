@@ -1,6 +1,6 @@
 {
   "name": "NotiCap Next",
-  "description": "Precision notification capping with real hardware, battery, and SoC telemetry, enhanced filtering accuracy, Daily/Monthly/Annual plans, and flexible 3x/day rewarded skip options.",
+  "description": "Precision notification capping with per-app status-bar Network, RAM, and Battery metrics, Lady AI troubleshooting and auto-fix, Shizuku wireless debug and root pairing, custom languages and fonts, and GitHub update checks.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

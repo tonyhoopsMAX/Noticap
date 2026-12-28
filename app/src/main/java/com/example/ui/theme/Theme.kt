@@ -8,10 +8,17 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.example.util.AppLanguage
+import com.example.util.LocalAppLanguage
+import com.example.util.LocalAppStrings
+import com.example.util.stringsForLanguage
 
 val LocalSemanticColors = staticCompositionLocalOf {
     SemanticColors(
@@ -93,6 +100,8 @@ private val NextSemanticColors = SemanticColors(
 
 @Composable
 fun NotiCapTheme(
+    appLanguage: AppLanguage = AppLanguage.ENGLISH,
+    fontStyle: AppFontStyle = AppFontStyle.SPACE_GROTESK,
     content: @Composable () -> Unit,
 ) {
     val view = LocalView.current
@@ -106,10 +115,19 @@ fun NotiCapTheme(
         }
     }
 
-    CompositionLocalProvider(LocalSemanticColors provides NextSemanticColors) {
+    val localizedStrings = remember(appLanguage) { stringsForLanguage(appLanguage) }
+    val typography = remember(fontStyle) { buildTypography(fontStyle) }
+    val layoutDirection = if (appLanguage == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    CompositionLocalProvider(
+        LocalSemanticColors provides NextSemanticColors,
+        LocalAppLanguage provides appLanguage,
+        LocalAppStrings provides localizedStrings,
+        LocalLayoutDirection provides layoutDirection,
+    ) {
         MaterialTheme(
             colorScheme = NextColorScheme,
-            typography = buildTypography(),
+            typography = typography,
             shapes = NextShapes,
             content = content,
         )

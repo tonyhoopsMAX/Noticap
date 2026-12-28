@@ -14,6 +14,9 @@ import com.example.data.HyperOsProfile
 import com.example.data.LimitWindow
 import com.example.data.PlanTier
 import com.example.data.TelemetryPollInterval
+import com.example.ui.theme.AppFontStyle
+import com.example.util.AppLanguage
+import com.example.util.ShizukuMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -59,6 +62,12 @@ data class StoredPreferences(
     val burstsCoalescedToday: Int = 0,
     val otpFailOpensToday: Int = 0,
     val lastProbeLatencyMs: Long = -1L,
+    // Languages, Fonts, Updates, Shizuku & Changelog
+    val appLanguage: AppLanguage = AppLanguage.ENGLISH,
+    val appFontStyle: AppFontStyle = AppFontStyle.SPACE_GROTESK,
+    val autoUpdateEnabled: Boolean = true,
+    val shizukuMode: ShizukuMode = ShizukuMode.NONE,
+    val lastSeenChangelogVersion: String = "",
 ) {
     companion object {
         fun todayKey(nowMs: Long = System.currentTimeMillis()): String =
@@ -102,6 +111,12 @@ class NotiCapPreferences(private val context: Context) {
         val BURSTS_COALESCED_TODAY = intPreferencesKey("bursts_coalesced_today")
         val OTP_FAILOPENS_TODAY = intPreferencesKey("otp_failopens_today")
         val LAST_PROBE_LATENCY_MS = longPreferencesKey("last_probe_latency_ms")
+        // Languages, Fonts, Updates, Shizuku & Changelog
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val APP_FONT_STYLE = stringPreferencesKey("app_font_style")
+        val AUTO_UPDATE_ENABLED = booleanPreferencesKey("auto_update_enabled")
+        val SHIZUKU_MODE = stringPreferencesKey("shizuku_mode")
+        val LAST_SEEN_CHANGELOG_VERSION = stringPreferencesKey("last_seen_changelog_version")
     }
 
     val prefsFlow: Flow<StoredPreferences> = context.notiCapDataStore.data.map { p ->
@@ -149,6 +164,17 @@ class NotiCapPreferences(private val context: Context) {
             burstsCoalescedToday = if (isSameDay) (p[Keys.BURSTS_COALESCED_TODAY] ?: 0) else 0,
             otpFailOpensToday = if (isSameDay) (p[Keys.OTP_FAILOPENS_TODAY] ?: 0) else 0,
             lastProbeLatencyMs = p[Keys.LAST_PROBE_LATENCY_MS] ?: -1L,
+            appLanguage = p[Keys.APP_LANGUAGE]?.let { code ->
+                AppLanguage.entries.firstOrNull { it.code == code }
+            } ?: AppLanguage.ENGLISH,
+            appFontStyle = p[Keys.APP_FONT_STYLE]?.let { name ->
+                AppFontStyle.entries.firstOrNull { it.name == name }
+            } ?: AppFontStyle.SPACE_GROTESK,
+            autoUpdateEnabled = p[Keys.AUTO_UPDATE_ENABLED] ?: true,
+            shizukuMode = p[Keys.SHIZUKU_MODE]?.let { name ->
+                ShizukuMode.entries.firstOrNull { it.name == name }
+            } ?: ShizukuMode.NONE,
+            lastSeenChangelogVersion = p[Keys.LAST_SEEN_CHANGELOG_VERSION] ?: "",
         )
     }
 
@@ -229,6 +255,21 @@ class NotiCapPreferences(private val context: Context) {
         }
         fun setLastProbeLatencyMs(latencyMs: Long) {
             prefs[Keys.LAST_PROBE_LATENCY_MS] = latencyMs
+        }
+        fun setAppLanguage(language: AppLanguage) {
+            prefs[Keys.APP_LANGUAGE] = language.code
+        }
+        fun setAppFontStyle(style: AppFontStyle) {
+            prefs[Keys.APP_FONT_STYLE] = style.name
+        }
+        fun setAutoUpdateEnabled(enabled: Boolean) {
+            prefs[Keys.AUTO_UPDATE_ENABLED] = enabled
+        }
+        fun setShizukuMode(mode: ShizukuMode) {
+            prefs[Keys.SHIZUKU_MODE] = mode.name
+        }
+        fun setLastSeenChangelogVersion(version: String) {
+            prefs[Keys.LAST_SEEN_CHANGELOG_VERSION] = version
         }
     }
 }

@@ -3,22 +3,16 @@ name: Build NotiCap Next APK
 on:
   push:
     branches:
-      - main
-      - master
-      - next
-      - noticap-next
-      - "arena/**"
+      - "**"
     tags:
       - "v*"
   pull_request:
     branches:
-      - main
-      - master
-      - next
+      - "**"
   workflow_dispatch:
     inputs:
       ref:
-        description: "Optional branch, tag, or commit SHA (leave blank for current ref)"
+        description: "Optional branch, tag, or commit SHA (leave blank for current branch)"
         required: false
         type: string
         default: ""
@@ -36,6 +30,10 @@ on:
         type: boolean
         default: true
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -43,169 +41,40 @@ jobs:
   build-apk:
     name: Build NotiCap Next APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     env:
-      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -Dfile.encoding=UTF-8
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g" -Dfile.encoding=UTF-8
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ inputs.ref || '' }}
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
-      # Deliberately dependency-free. android-actions/setup-android@v3 pinned
-      # cmdline-tools 11076708, which Google has retired from dl.google.com, so
-      # the action aborted in seconds and every downstream step was skipped.
-      # Reuse the SDK already baked into the runner image and only download
-      # cmdline-tools as a fallback, trying several known-good archives.
       - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses & pre-install SDK components
         run: |
-          set -euo pipefail
-
-          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          if [ -z "$sdk_root" ] || [ ! -d "$sdk_root" ]; then
-            for candidate in /usr/local/lib/android/sdk "$HOME/Android/Sdk" /opt/android-sdk; do
-              if [ -d "$candidate" ]; then
-                sdk_root="$candidate"
-                break
-              fi
-            done
-          fi
-
-          if [ -z "$sdk_root" ] || [ ! -d "$sdk_root" ]; then
-            echo "No preinstalled Android SDK found — downloading cmdline-tools."
-            sdk_root="$RUNNER_TEMP/android-sdk"
-            mkdir -p "$sdk_root/cmdline-tools"
-
-            provisioned=0
-            for ver in 15859902 13114758 11076708 10406996; do
-              archive="$RUNNER_TEMP/cmdline-tools-$ver.zip"
-              if curl -fsSL --retry 3 -o "$archive" \
-                   "https://dl.google.com/android/repository/commandlinetools-linux-${ver}_latest.zip"; then
-                rm -rf "$sdk_root/cmdline-tools/latest"
-                unzip -q "$archive" -d "$sdk_root/cmdline-tools"
-                mv "$sdk_root/cmdline-tools/cmdline-tools" "$sdk_root/cmdline-tools/latest"
-                rm -f "$archive"
-                provisioned=1
-                echo "Installed cmdline-tools $ver"
-                break
-              fi
-              echo "::warning::cmdline-tools $ver unavailable, trying the next archive"
-              rm -f "$archive"
-            done
-
-            if [ "$provisioned" -ne 1 ]; then
-              echo "::error::Could not download Android cmdline-tools from dl.google.com."
-              exit 1
-            fi
-          fi
-
-          if [ ! -d "$sdk_root/cmdline-tools/latest/bin" ]; then
-            echo "::error::No cmdline-tools found under $sdk_root"
-            exit 1
-          fi
-
-          # sdkmanager writes into the SDK root; make sure we actually can.
-          if [ ! -w "$sdk_root" ]; then
-            echo "::warning::$sdk_root is not writable by $(whoami); fixing ownership"
-            sudo chown -R "$(whoami)" "$sdk_root" || true
-          fi
-
-          {
-            echo "ANDROID_HOME=$sdk_root"
-            echo "ANDROID_SDK_ROOT=$sdk_root"
-          } >> "$GITHUB_ENV"
-          {
-            echo "$sdk_root/cmdline-tools/latest/bin"
-            echo "$sdk_root/platform-tools"
-          } >> "$GITHUB_PATH"
-
-          export ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root"
-          export PATH="$sdk_root/cmdline-tools/latest/bin:$sdk_root/platform-tools:$PATH"
-
-          if ! command -v sdkmanager >/dev/null 2>&1; then
-            echo "::error::sdkmanager is not on PATH after Android SDK setup"
-            exit 1
-          fi
-          echo "sdkmanager version: $(sdkmanager --version)"
-          echo "ANDROID_HOME=$ANDROID_HOME"
-
-      - name: Print build environment
-        run: |
-          echo "runner.os=${{ runner.os }}"
-          echo "ANDROID_HOME=${ANDROID_HOME:-<unset>}"
-          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<unset>}"
-          java -version
-
-      - name: Accept Android SDK licenses & pre-install platform tools
-        run: |
-          set -euo pipefail
-
-          # Accepts every licence up front so installs never block on a prompt.
+          mkdir -p "$ANDROID_HOME/licenses" || true
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n84831b9409646a243e302153d1045c8061b45309\n" >> "$ANDROID_HOME/licenses/android-sdk-license"
+          printf "\n89338d0d9b1836c289041016b5004737fc0c0e44\n7693002b4ad61c07f6426487e808a8e45ac57747\nd83f502e7038827c44439c91043dc9538600866e\n" >> "$ANDROID_HOME/licenses/android-sdk-preview-license"
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-
-          sdkmanager "platform-tools"
-
-          # Installs the first package from the list that the SDK repository
-          # actually offers, so a renamed or not-yet-published package cannot
-          # silently skip the platform.
-          install_first() {
-            local pkg
-            for pkg in "$@"; do
-              if sdkmanager "$pkg"; then
-                echo "Installed $pkg"
-                return 0
-              fi
-              echo "::warning::$pkg is not available in the SDK repository"
-            done
-            return 1
-          }
-
-          # Detect the compileSdk the project asks for. Handles both the classic
-          # `compileSdk = 37` form and AGP 9's `compileSdk { version = release(37) }`.
-          SDK_LEVEL="$(grep -m1 -oE 'release\([0-9]+\)|compileSdk[[:space:]]*=[[:space:]]*[0-9]+' \
-            app/build.gradle.kts | grep -oE '[0-9]+' | head -n1 || true)"
-          SDK_LEVEL="${SDK_LEVEL:-36}"
-          echo "Detected compileSdk level: $SDK_LEVEL"
-
-          # Prefer the exact package name sdkmanager advertises, then fall back to
-          # the conventional spellings.
-          DISCOVERED="$(sdkmanager --list 2>/dev/null \
-            | grep -oE "platforms;android-${SDK_LEVEL}[^[:space:]]*" | head -n1 || true)"
-
-          candidates=()
-          if [ -n "$DISCOVERED" ]; then
-            candidates+=("$DISCOVERED")
-          fi
-          candidates+=("platforms;android-${SDK_LEVEL}.0" "platforms;android-${SDK_LEVEL}")
-
-          if ! install_first "${candidates[@]}"; then
-            echo "::error::No Android platform matching compileSdk $SDK_LEVEL could be installed."
-            echo "Platforms visible to sdkmanager:"
-            sdkmanager --list 2>/dev/null | grep -E 'platforms;android-' | head -20 || true
-            exit 1
-          fi
-
-          if ! install_first \
-              "build-tools;${SDK_LEVEL}.0.0" \
-              "build-tools;${SDK_LEVEL}.0.0-rc1" \
-              "build-tools;36.0.0"; then
-            echo "::error::No usable build-tools package could be installed."
-            exit 1
-          fi
-
-          echo "--- installed SDK packages ---"
-          sdkmanager --list_installed
+          sdkmanager "platform-tools" || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" || true
+          sdkmanager "platforms;android-37" || sdkmanager "platforms;android-37.0" || true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Ensure secrets env fallback exists for Secrets Gradle Plugin
         run: |
@@ -235,7 +104,6 @@ jobs:
           echo "Building $RAW_NAME v$VERSION_NAME ($BUILD_TYPE)"
 
       - name: Ensure debug keystore exists
-        if: steps.meta.outputs.build_type == 'debug'
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -s debug.keystore.base64 ]; then
@@ -269,23 +137,20 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/my-upload-key.jks"
           echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
 
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
-
       - name: Run unit tests
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
-        run: GRADLE_LOG_FILE=gradle-test.log bash .github/scripts/gradle-log.sh ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 --stacktrace
 
       - name: Build Debug APK
         if: steps.meta.outputs.build_type == 'debug'
-        run: GRADLE_LOG_FILE=gradle-assemble-debug.log bash .github/scripts/gradle-log.sh ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace
+        run: ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace
 
       - name: Build Release APK
         if: steps.meta.outputs.build_type == 'release'
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: GRADLE_LOG_FILE=gradle-assemble-release.log bash .github/scripts/gradle-log.sh ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --stacktrace
+        run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --stacktrace
 
       - name: Prepare named APK artifact
         id: apk
@@ -293,12 +158,15 @@ jobs:
           BUILD_TYPE="${{ steps.meta.outputs.build_type }}"
           APK_NAME="${{ steps.meta.outputs.apk_name }}"
           mkdir -p dist-apk
-          SRC_APK="app/build/outputs/apk/${BUILD_TYPE}/app-${BUILD_TYPE}.apk"
-          if [ ! -f "$SRC_APK" ]; then
-            SRC_APK=$(find "app/build/outputs/apk/${BUILD_TYPE}" -name "*.apk" | head -n1)
+          SRC_APK=""
+          if [ -d "app/build/outputs/apk" ]; then
+            SRC_APK=$(find "app/build/outputs/apk" -name "*${BUILD_TYPE}*.apk" | head -n1 || true)
+            if [ -z "$SRC_APK" ]; then
+              SRC_APK=$(find "app/build/outputs/apk" -name "*.apk" | head -n1 || true)
+            fi
           fi
           if [ -z "$SRC_APK" ] || [ ! -f "$SRC_APK" ]; then
-            echo "::error::Built APK not found under app/build/outputs/apk/${BUILD_TYPE}"
+            echo "::error::Built APK not found under app/build/outputs/apk"
             exit 1
           fi
           cp "$SRC_APK" "dist-apk/${APK_NAME}"
@@ -306,7 +174,7 @@ jobs:
           ls -lh "dist-apk/${APK_NAME}"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.meta.outputs.app_slug }}-v${{ steps.meta.outputs.version_name }}-${{ steps.meta.outputs.build_type }}
           path: ${{ steps.apk.outputs.apk_path }}
@@ -315,7 +183,7 @@ jobs:
 
       - name: Upload unit test report on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: unit-test-report-${{ steps.meta.outputs.app_slug }}
           path: app/build/reports/tests/testDebugUnitTest/
@@ -324,6 +192,8 @@ jobs:
       - name: Attach APK to GitHub Release on tag push
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           files: ${{ steps.apk.outputs.apk_path }}
           generate_release_notes: true

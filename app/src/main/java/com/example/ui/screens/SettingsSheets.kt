@@ -43,11 +43,15 @@ import com.example.data.CapPreset
 import com.example.data.HyperOsProfile
 import com.example.data.LimitWindow
 import com.example.data.NotiCapUiState
+import com.example.ui.theme.AppFontStyle
 import com.example.ui.theme.LocalSemanticColors
+import com.example.ui.theme.fontPairForStyle
+import com.example.util.AppLanguage
 
 enum class SettingsSheetType {
     RULES_PRESETS,
     KEEP_ALIVE_OEM,
+    LANGUAGE_FONT,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,6 +68,8 @@ fun SettingsDetailSheet(
     onToggleChecklist: (String) -> Unit,
     onRequestPostNotifPermission: () -> Unit,
     onOpenOemBatterySaver: () -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit = {},
+    onSelectFontStyle: (AppFontStyle) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -93,6 +99,12 @@ fun SettingsDetailSheet(
                     onToggleChecklist = onToggleChecklist,
                     onRequestPostNotifPermission = onRequestPostNotifPermission,
                     onOpenOemBatterySaver = onOpenOemBatterySaver,
+                )
+                SettingsSheetType.LANGUAGE_FONT -> LanguageFontSheetContent(
+                    selectedLanguage = state.appLanguage,
+                    selectedFontStyle = state.appFontStyle,
+                    onSelectLanguage = onSelectLanguage,
+                    onSelectFontStyle = onSelectFontStyle,
                 )
             }
         }
@@ -355,6 +367,123 @@ private fun CheckRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageFontSheetContent(
+    selectedLanguage: AppLanguage,
+    selectedFontStyle: AppFontStyle,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectFontStyle: (AppFontStyle) -> Unit,
+) {
+    Text("Languages & fonts", style = MaterialTheme.typography.headlineSmall)
+    Text(
+        text = "Choose your interface language and local bundled typeface. No fonts are fetched from the internet.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    Text(
+        text = "Language",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        AppLanguage.entries.forEach { lang ->
+            val selected = lang == selectedLanguage
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                border = BorderStroke(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onSelectLanguage(lang) },
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RadioButton(selected = selected, onClick = { onSelectLanguage(lang) })
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(lang.nativeLabel, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = lang.englishLabel + if (lang == AppLanguage.ARABIC) " · RTL layout" else "",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (selected) {
+                        Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(6.dp))
+
+    Text(
+        text = "Font style",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppFontStyle.entries.forEach { style ->
+            val selected = style == selectedFontStyle
+            val (displayFamily, bodyFamily) = fontPairForStyle(style)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                border = BorderStroke(
+                    width = if (selected) 1.5.dp else 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onSelectFontStyle(style) },
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = style.label,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = displayFamily),
+                        )
+                        Text(
+                            text = style.sample,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = bodyFamily),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = style.subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        )
+                    }
+                    if (selected) {
+                        Icon(Icons.Rounded.Check, contentDescription = "Active font", tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
         }
     }

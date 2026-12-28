@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -92,6 +93,7 @@ fun HomeScreen(
     onOpenPlans: () -> Unit = {},
     onWatchAdPlus2h: () -> Unit = {},
     onOpenMetrics: () -> Unit = {},
+    onOpenLady: () -> Unit = {},
 ) {
     val semantic = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
@@ -148,6 +150,7 @@ fun HomeScreen(
                         color = tierBadgeColor.copy(alpha = 0.14f),
                         border = BorderStroke(1.dp, tierBadgeColor.copy(alpha = 0.45f)),
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .heightIn(min = 36.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(onClick = onOpenPlans)
@@ -313,44 +316,72 @@ fun HomeScreen(
                     }
                 }
 
-                // Compact live Hardware Pulse bar tapping into Metrics tab
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClick = onOpenMetrics)
-                        .testTag("home_hardware_pulse"),
+                // Compact live Hardware Pulse bar + Ask Lady AI shortcut
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenMetrics)
+                            .testTag("home_hardware_pulse"),
                     ) {
-                        val bat = if (hw.batteryPercent >= 0) "${hw.batteryPercent}%" else "—"
-                        val ramText = if (hw.ramTotalMb > 0L) "RAM ${hw.ramUsedMb}/${hw.ramTotalMb} MB" else "RAM —"
-                        val savedKb = "${"%.1f".format(Locale.US, state.analyticsSummary.savedStatusBarRamKbToday)} KB saved"
-                        Text(
-                            text = "Battery $bat · $ramText · $savedKb",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            val bat = if (hw.batteryPercent >= 0) "${hw.batteryPercent}%" else "—"
+                            val savedKb = "${"%.1f".format(Locale.US, state.analyticsSummary.savedStatusBarRamKbToday)} KB saved"
                             Text(
-                                text = "Metrics",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                text = "Bat $bat · $savedKb",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
                             Icon(
                                 imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
+                                contentDescription = "Open Metrics",
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenLady)
+                            .testTag("home_ask_lady_chip"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "Ask Lady AI",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Lady",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }

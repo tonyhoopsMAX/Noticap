@@ -307,7 +307,7 @@ fun NotiCapBottomBar(
                             MainTab.HOME -> strings.tabHome
                             MainTab.APPS -> strings.tabApps
                             MainTab.HELD -> strings.tabHeld
-                            MainTab.METRICS -> "Metrics"
+                            MainTab.METRICS -> strings.tabMetrics
                             MainTab.SETTINGS -> strings.tabSettings
                         }
                         Text(

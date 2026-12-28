@@ -1,7 +1,13 @@
 package com.example.data
 
 import androidx.compose.ui.graphics.Color
+import com.example.ai.LadyChatMessage
+import com.example.ui.theme.AppFontStyle
+import com.example.util.AppLanguage
 import com.example.util.HealthCheckReport
+import com.example.util.ShizukuMode
+import com.example.util.ShizukuStatusSnapshot
+import com.example.util.UpdateCheckResult
 
 enum class MainTab(val label: String) {
     HOME("Home"),
@@ -399,6 +405,26 @@ data class NotiCapUiState(
     val showPlansSheet: Boolean = false,
     val pendingAdReward: RewardedAdReward? = null,
     val slotLimitBlockedAppName: String? = null,
+    // Languages & Fonts
+    val appLanguage: AppLanguage = AppLanguage.ENGLISH,
+    val appFontStyle: AppFontStyle = AppFontStyle.SPACE_GROTESK,
+    // App Version & Updates
+    val autoUpdateEnabled: Boolean = true,
+    val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
+    val showAppVersionScreen: Boolean = false,
+    // Shizuku pairing (Wireless Debug & Root)
+    val shizukuMode: ShizukuMode = ShizukuMode.NONE,
+    val shizukuStatus: ShizukuStatusSnapshot = ShizukuStatusSnapshot(),
+    val showShizukuSheet: Boolean = false,
+    val isShizukuBusy: Boolean = false,
+    // Lady AI Assistant
+    val showLadySheet: Boolean = false,
+    val isLadyThinking: Boolean = false,
+    val ladyMessages: List<LadyChatMessage> = emptyList(),
+    val ladyLastStatusLevel: String = "unknown",
+    // Post-first-setup changelog window
+    val showPostSetupChangelog: Boolean = false,
+    val lastSeenChangelogVersion: String = "",
     val isReady: Boolean = false,
 ) {
     val totalAllowedToday: Int get() = maxOf(exactAllowedToday, apps.sumOf { it.allowedToday })

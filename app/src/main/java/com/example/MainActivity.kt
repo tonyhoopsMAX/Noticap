@@ -44,12 +44,16 @@ import com.example.ui.components.FreshSplashOverlay
 import com.example.ui.components.GuideHandbookSheet
 import com.example.ui.components.HeadsUpNotificationBanner
 import com.example.ui.components.IndieTermsSheet
+import com.example.ui.components.LadyAssistantSheet
 import com.example.ui.components.NotiCapBottomBar
 import com.example.ui.components.PlansAndDevSheet
+import com.example.ui.components.PostSetupChangelogWindow
 import com.example.ui.components.RewardedAdPreviewSheet
 import com.example.ui.components.RuleTestSheet
+import com.example.ui.components.ShizukuPairingSheet
 import com.example.ui.components.SlotLimitDialog
 import com.example.ui.screens.AppDetailScreen
+import com.example.ui.screens.AppVersionScreen
 import com.example.ui.screens.AppsScreen
 import com.example.ui.screens.HeldScreen
 import com.example.ui.screens.HomeScreen
@@ -57,25 +61,34 @@ import com.example.ui.screens.MetricsScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.NotiCapTheme
+import com.example.util.configureAppCheck
 import com.example.viewmodel.NotiCapViewModel
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // STEP 1: Configure Firebase App Check with launch intent before UI or ViewModels
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             val viewModel: NotiCapViewModel = viewModel()
-            NotiCapTheme {
-                NotiCapNextRoot(viewModel = viewModel)
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            NotiCapTheme(
+                appLanguage = state.appLanguage,
+                fontStyle = state.appFontStyle,
+            ) {
+                NotiCapNextRoot(viewModel = viewModel, state = state)
             }
         }
     }
 }
 
 @Composable
-private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+private fun NotiCapNextRoot(
+    viewModel: NotiCapViewModel,
+    state: com.example.data.NotiCapUiState,
+) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val activityContext = LocalContext.current
     val selectedApp = state.selectedAppId?.let { id -> state.apps.find { it.id == id } }
@@ -198,7 +211,7 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
-                    if (selectedApp == null) {
+                    if (selectedApp == null && !state.showAppVersionScreen) {
                         NotiCapBottomBar(
                             currentTab = state.currentTab,
                             heldCount = state.totalHeldToday,
@@ -213,7 +226,16 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
                         .fillMaxSize()
                         .padding(innerPadding),
                 ) {
-                    AnimatedContent(
+                    if (state.showAppVersionScreen) {
+                        AppVersionScreen(
+                            autoUpdateEnabled = state.autoUpdateEnabled,
+                            updateResult = state.updateCheckResult,
+                            onBack = { viewModel.setAppVersionScreenOpen(false) },
+                            onCheckForUpdates = { viewModel.checkForUpdates(silentIfCurrent = false) },
+                            onToggleAutoUpdate = viewModel::setAutoUpdateEnabled,
+                            onOpenUrl = viewModel::openExternalUrl,
+                        )
+                    } else AnimatedContent(
                         targetState = selectedApp,
                         transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
                         contentKey = { it?.id },
@@ -302,6 +324,7 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
                                         onOpenPlans = { viewModel.setPlansSheetOpen(true) },
                                         onWatchAdPlus2h = { viewModel.requestRewardedAd(RewardedAdReward.SKIP_RESET_PLUS_2H) },
                                         onOpenMetrics = { viewModel.selectTab(MainTab.METRICS) },
+                                        onOpenLady = { viewModel.setLadySheetOpen(true) },
                                     )
                                     MainTab.APPS -> AppsScreen(
                                         state = state,
@@ -394,6 +417,11 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
                                         onSetSmartDigest = viewModel::setSmartDigestEnabled,
                                         onExportBackup = { exportBackupLauncher.launch("noticap_next_backup.json") },
                                         onImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
+                                        onOpenLady = { viewModel.setLadySheetOpen(true) },
+                                        onOpenShizuku = { viewModel.setShizukuSheetOpen(true) },
+                                        onOpenAppVersion = { viewModel.setAppVersionScreenOpen(true) },
+                                        onSelectLanguage = viewModel::setAppLanguage,
+                                        onSelectFontStyle = viewModel::setAppFontStyle,
                                     )
                                 }
                             }
@@ -489,6 +517,57 @@ private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
                 },
             )
         }
+
+        if (state.showLadySheet) {
+            LadyAssistantSheet(
+                messages = state.ladyMessages,
+                isThinking = state.isLadyThinking,
+                lastStatusLevel = state.ladyLastStatusLevel,
+                onDismiss = { viewModel.setLadySheetOpen(false) },
+                onRunDiagnosis = viewModel::runLadyDiagnosis,
+                onAskLady = viewModel::askLady,
+                onExecuteAction = { msgId, actionId ->
+                    viewModel.executeLadyAction(msgId, actionId) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            postNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.toggleChecklistItem("postNotifications")
+                        }
+                    }
+                },
+                onAutoFixAllSafe = {
+                    viewModel.autoFixAllSafeLadyActions {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            postNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.toggleChecklistItem("postNotifications")
+                        }
+                    }
+                },
+            )
+        }
+
+        if (state.showShizukuSheet) {
+            ShizukuPairingSheet(
+                selectedMode = state.shizukuMode,
+                status = state.shizukuStatus,
+                isBusy = state.isShizukuBusy,
+                onDismiss = { viewModel.setShizukuSheetOpen(false) },
+                onSelectMode = viewModel::setShizukuMode,
+                onRefreshStatus = viewModel::refreshShizukuStatus,
+                onOpenDeveloperOptions = viewModel::openDeveloperOptions,
+                onOpenShizukuOrGuide = viewModel::openShizukuOrGuide,
+                onProbeRoot = viewModel::probeRootIdentity,
+                onStartShizukuViaRoot = viewModel::startShizukuViaRoot,
+                onCopiedCommand = viewModel::showToast,
+            )
+        }
+
+        PostSetupChangelogWindow(
+            visible = state.showPostSetupChangelog && !showSplash,
+            onDismiss = viewModel::dismissPostSetupChangelog,
+            onOpenLady = { viewModel.setLadySheetOpen(true) },
+        )
 
         FreshSplashOverlay(
             visible = showSplash,

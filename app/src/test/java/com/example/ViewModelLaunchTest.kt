@@ -50,9 +50,22 @@ class ViewModelLaunchTest {
 
             vm.setLeaderboardSort(LeaderboardSort.NETWORK_BYTES)
             assertEquals(LeaderboardSort.NETWORK_BYTES, vm.uiState.value.leaderboardSort)
+
+            assertEquals(com.example.util.AppLanguage.ENGLISH, vm.uiState.value.appLanguage)
+            assertEquals(com.example.ui.theme.AppFontStyle.SPACE_GROTESK, vm.uiState.value.appFontStyle)
+            assertTrue(vm.uiState.value.autoUpdateEnabled)
+            assertEquals(com.example.util.ShizukuMode.NONE, vm.uiState.value.shizukuMode)
         } finally {
             store.clear()
         }
+    }
+
+    @Test
+    fun `update checker compares semantic versions accurately`() {
+        assertTrue(com.example.util.UpdateChecker.isVersionNewer("0.9.1", "0.9.0-next"))
+        assertTrue(com.example.util.UpdateChecker.isVersionNewer("1.0.0", "0.9.9"))
+        assertFalse(com.example.util.UpdateChecker.isVersionNewer("0.9.0", "0.9.0-next"))
+        assertFalse(com.example.util.UpdateChecker.isVersionNewer("0.8.9", "0.9.0"))
     }
 
     @Test
