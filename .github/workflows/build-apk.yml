@@ -61,19 +61,136 @@ jobs:
           java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: ""
-
-      - name: Accept Android SDK licenses & pre-install SDK components
         run: |
-          mkdir -p "$ANDROID_HOME/licenses" || true
-          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n84831b9409646a243e302153d1045c8061b45309\n" >> "$ANDROID_HOME/licenses/android-sdk-license"
-          printf "\n89338d0d9b1836c289041016b5004737fc0c0e44\n7693002b4ad61c07f6426487e808a8e45ac57747\nd83f502e7038827c44439c91043dc9538600866e\n" >> "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          set -euo pipefail
+
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$sdk_root" ] || [ ! -d "$sdk_root" ]; then
+            for candidate in /usr/local/lib/android/sdk "$HOME/Android/Sdk" /opt/android-sdk; do
+              if [ -d "$candidate" ]; then
+                sdk_root="$candidate"
+                break
+              fi
+            done
+          fi
+
+          if [ -z "$sdk_root" ] || [ ! -d "$sdk_root" ]; then
+            echo "No preinstalled Android SDK found — downloading cmdline-tools."
+            sdk_root="$RUNNER_TEMP/android-sdk"
+            mkdir -p "$sdk_root/cmdline-tools"
+
+            provisioned=0
+            for ver in 15859902 13114758 11076708 10406996; do
+              archive="$RUNNER_TEMP/cmdline-tools-$ver.zip"
+              if curl -fsSL --retry 3 -o "$archive" \
+                   "https://dl.google.com/android/repository/commandlinetools-linux-${ver}_latest.zip"; then
+                rm -rf "$sdk_root/cmdline-tools/latest"
+                unzip -q "$archive" -d "$sdk_root/cmdline-tools"
+                mv "$sdk_root/cmdline-tools/cmdline-tools" "$sdk_root/cmdline-tools/latest"
+                rm -f "$archive"
+                provisioned=1
+                echo "Installed cmdline-tools $ver"
+                break
+              fi
+              echo "::warning::cmdline-tools $ver unavailable, trying the next archive"
+              rm -f "$archive"
+            done
+
+            if [ "$provisioned" -ne 1 ]; then
+              echo "::error::Could not download Android cmdline-tools from dl.google.com."
+              exit 1
+            fi
+          fi
+
+          if [ ! -d "$sdk_root/cmdline-tools/latest/bin" ]; then
+            echo "::error::No cmdline-tools found under $sdk_root"
+            exit 1
+          fi
+
+          # sdkmanager writes into the SDK root; make sure we actually can.
+          if [ ! -w "$sdk_root" ]; then
+            echo "::warning::$sdk_root is not writable by $(whoami); fixing ownership"
+            sudo chown -R "$(whoami)" "$sdk_root" || true
+          fi
+
+          {
+            echo "ANDROID_HOME=$sdk_root"
+            echo "ANDROID_SDK_ROOT=$sdk_root"
+          } >> "$GITHUB_ENV"
+          {
+            echo "$sdk_root/cmdline-tools/latest/bin"
+            echo "$sdk_root/platform-tools"
+          } >> "$GITHUB_PATH"
+
+          export ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root"
+          export PATH="$sdk_root/cmdline-tools/latest/bin:$sdk_root/platform-tools:$PATH"
+
+          if ! command -v sdkmanager >/dev/null 2>&1; then
+            echo "::error::sdkmanager is not on PATH after Android SDK setup"
+            exit 1
+          fi
+          echo "sdkmanager version: $(sdkmanager --version)"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+      - name: Accept Android SDK licenses & pre-install platform tools
+        run: |
+          set -euo pipefail
+
+          # Accepts every licence up front so installs never block on a prompt.
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" || true
-          sdkmanager "platforms;android-37" || sdkmanager "platforms;android-37.0" || true
+
+          sdkmanager "platform-tools"
+
+          # Installs the first package from the list that the SDK repository
+          # actually offers, so a renamed or not-yet-published package cannot
+          # silently skip the platform.
+          install_first() {
+            local pkg
+            for pkg in "$@"; do
+              if sdkmanager "$pkg"; then
+                echo "Installed $pkg"
+                return 0
+              fi
+              echo "::warning::$pkg is not available in the SDK repository"
+            done
+            return 1
+          }
+
+          # Detect the compileSdk the project asks for. Handles both the classic
+          # `compileSdk = 37` form and AGP 9's `compileSdk { version = release(37) }`.
+          SDK_LEVEL="$(grep -m1 -oE 'release\([0-9]+\)|compileSdk[[:space:]]*=[[:space:]]*[0-9]+' \
+            app/build.gradle.kts | grep -oE '[0-9]+' | head -n1 || true)"
+          SDK_LEVEL="${SDK_LEVEL:-36}"
+          echo "Detected compileSdk level: $SDK_LEVEL"
+
+          # Prefer the exact package name sdkmanager advertises, then fall back to
+          # the conventional spellings.
+          DISCOVERED="$(sdkmanager --list 2>/dev/null \
+            | grep -oE "platforms;android-${SDK_LEVEL}[^[:space:]]*" | head -n1 || true)"
+
+          candidates=()
+          if [ -n "$DISCOVERED" ]; then
+            candidates+=("$DISCOVERED")
+          fi
+          candidates+=("platforms;android-${SDK_LEVEL}.0" "platforms;android-${SDK_LEVEL}")
+
+          if ! install_first "${candidates[@]}"; then
+            echo "::error::No Android platform matching compileSdk $SDK_LEVEL could be installed."
+            echo "Platforms visible to sdkmanager:"
+            sdkmanager --list 2>/dev/null | grep -E 'platforms;android-' | head -20 || true
+            exit 1
+          fi
+
+          if ! install_first \
+              "build-tools;${SDK_LEVEL}.0.0" \
+              "build-tools;${SDK_LEVEL}.0.0-rc1" \
+              "build-tools;36.0.0"; then
+            echo "::error::No usable build-tools package could be installed."
+            exit 1
+          fi
+
+          echo "--- installed SDK packages ---"
+          sdkmanager --list_installed
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
