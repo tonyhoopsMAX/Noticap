@@ -44,14 +44,21 @@ import com.example.ui.components.IndieTermsSheet
 import com.example.ui.components.LocalCalmMode
 import com.example.ui.components.NotiCapBottomBar
 import com.example.ui.components.RuleTestSheet
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.data.RewardedAdReward
+import com.example.ui.components.PlansAndDevSheet
+import com.example.ui.components.RewardedAdPreviewSheet
+import com.example.ui.components.SlotLimitDialog
 import com.example.ui.screens.AppDetailScreen
 import com.example.ui.screens.AppsScreen
 import com.example.ui.screens.HeldScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.MetricsScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.NotiCapTheme
 import com.example.viewmodel.NotiCapViewModel
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,7 +70,7 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalCalmMode provides state.calmModeEnabled) {
                 NotiCapTheme(themeMode = state.themeMode) {
-                    NotiCapLiteRoot(viewModel = viewModel)
+                    NotiCapNextRoot(viewModel = viewModel)
                 }
             }
         }
@@ -71,7 +78,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun NotiCapLiteRoot(viewModel: NotiCapViewModel) {
+private fun NotiCapNextRoot(viewModel: NotiCapViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val activityContext = LocalContext.current
@@ -79,14 +86,88 @@ private fun NotiCapLiteRoot(viewModel: NotiCapViewModel) {
     var showGuideSheet by rememberSaveable { mutableStateOf(false) }
     var showTermsSheet by rememberSaveable { mutableStateOf(false) }
 
+    val scope = rememberCoroutineScope()
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.refreshDevicePermissions()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.refreshDevicePermissions()
+                    viewModel.onAppLifecycleChanged(true)
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    viewModel.onAppLifecycleChanged(false)
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val json = viewModel.exportBackupJson()
+                val ok = runCatching {
+                    activityContext.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                }.getOrDefault(false)
+                viewModel.showToast(if (ok) "Backup saved locally" else "Could not write backup file")
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val text = runCatching {
+                    activityContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+                if (text.isNullOrBlank()) {
+                    viewModel.showToast("Could not read backup file")
+                } else {
+                    val count = runCatching { viewModel.importBackupJson(text) }.getOrDefault(-1)
+                    viewModel.showToast(if (count >= 0) "Restored $count app rules" else "Invalid backup file")
+                }
+            }
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri ->
+        if (uri != null) {
+            val csv = viewModel.exportMetricsCsv()
+            val ok = runCatching {
+                activityContext.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(csv.toByteArray(Charsets.UTF_8))
+                }
+                true
+            }.getOrDefault(false)
+            viewModel.showToast(if (ok) "Metrics CSV exported" else "CSV export failed")
+        }
+    }
+
+    val exportMetricsJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            val json = viewModel.exportMetricsJson()
+            val ok = runCatching {
+                activityContext.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                }
+                true
+            }.getOrDefault(false)
+            viewModel.showToast(if (ok) "Metrics JSON exported" else "JSON export failed")
+        }
     }
 
     val postNotifLauncher = rememberLauncherForActivityResult(
@@ -219,8 +300,11 @@ private fun NotiCapLiteRoot(viewModel: NotiCapViewModel) {
                                         onOpenRuleTester = { viewModel.setDemoSheetOpen(true) },
                                         onRunHealthCheck = viewModel::runLiveHealthCheck,
                                         onExtendFocus = { viewModel.extendFocus(15) },
-                                        onOpenInsights = { viewModel.selectTab(MainTab.APPS) },
+                                        onOpenInsights = { viewModel.selectTab(MainTab.METRICS) },
                                         onViewAllApps = { viewModel.selectTab(MainTab.APPS) },
+                                        onOpenPlans = { viewModel.setPlansSheetOpen(true) },
+                                        onWatchAdPlus2h = { viewModel.requestRewardedAd(RewardedAdReward.SKIP_RESET_PLUS_2H) },
+                                        onOpenMetrics = { viewModel.selectTab(MainTab.METRICS) },
                                     )
                                     MainTab.APPS -> AppsScreen(
                                         state = state,
@@ -277,6 +361,15 @@ private fun NotiCapLiteRoot(viewModel: NotiCapViewModel) {
                                             viewModel.upsertChannelCap(pkg, channelName, limit, window, mode)
                                         },
                                     )
+                                    MainTab.METRICS -> MetricsScreen(
+                                        state = state,
+                                        onRefreshNow = viewModel::refreshHardwareTelemetryNow,
+                                        onChangePollInterval = viewModel::setTelemetryPollInterval,
+                                        onOpenPlans = { viewModel.setPlansSheetOpen(true) },
+                                        onWatchAdForMetricsPeek = { viewModel.requestRewardedAd(RewardedAdReward.METRICS_PEEK_24H) },
+                                        onExportCsv = { exportCsvLauncher.launch("noticap_next_metrics.csv") },
+                                        onExportJson = { exportMetricsJsonLauncher.launch("noticap_next_metrics.json") },
+                                    )
                                     MainTab.SETTINGS -> SettingsScreen(
                                         state = state,
                                         onUpdateGlobalDefault = viewModel::updateGlobalDefault,
@@ -300,6 +393,10 @@ private fun NotiCapLiteRoot(viewModel: NotiCapViewModel) {
                                         onReplayOnboarding = viewModel::replayOnboarding,
                                         onOpenGuide = { showGuideSheet = true },
                                         onOpenTerms = { showTermsSheet = true },
+                                        onOpenPlans = { viewModel.setPlansSheetOpen(true) },
+                                        onSetSmartDigest = viewModel::setSmartDigestEnabled,
+                                        onExportBackup = { exportBackupLauncher.launch("noticap_next_backup.json") },
+                                        onImportBackup = { importBackupLauncher.launch(arrayOf("application/json", "*/*")) },
                                     )
                                 }
                             }
@@ -354,6 +451,45 @@ private fun NotiCapLiteRoot(viewModel: NotiCapViewModel) {
                 onDismiss = { showTermsSheet = false },
                 showAcceptAction = false,
                 onAccept = { showTermsSheet = false },
+            )
+        }
+
+        if (state.showPlansSheet) {
+            PlansAndDevSheet(
+                entitlement = state.entitlement,
+                onDismiss = { viewModel.setPlansSheetOpen(false) },
+                onSelectPlan = viewModel::selectPlanTier,
+                onRequestRewardedAd = { reward ->
+                    viewModel.setPlansSheetOpen(false)
+                    viewModel.requestRewardedAd(reward)
+                },
+                onSimulateDailyLimit = viewModel::simulateDailyLimitExhausted,
+                onResetDailyAndAds = viewModel::resetDailyLimitsAndAds,
+            )
+        }
+
+        val pendingReward = state.pendingAdReward
+        if (pendingReward != null) {
+            RewardedAdPreviewSheet(
+                reward = pendingReward,
+                adsRemainingAfterThis = (state.entitlement.adsRemainingToday - 1).coerceAtLeast(0),
+                onDismiss = viewModel::dismissRewardedAd,
+                onComplete = { viewModel.completeRewardedAd(pendingReward) },
+            )
+        }
+
+        val blockedApp = state.slotLimitBlockedAppName
+        if (blockedApp != null) {
+            SlotLimitDialog(
+                appName = blockedApp,
+                currentLimit = state.entitlement.effectiveMaxApps,
+                adsRemaining = state.entitlement.adsRemainingToday,
+                onDismiss = viewModel::dismissSlotLimitDialog,
+                onWatchAdForSlots = { viewModel.requestRewardedAd(RewardedAdReward.BONUS_FIVE_SLOTS) },
+                onOpenPlans = {
+                    viewModel.dismissSlotLimitDialog()
+                    viewModel.setPlansSheetOpen(true)
+                },
             )
         }
     }

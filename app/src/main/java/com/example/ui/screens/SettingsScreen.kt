@@ -16,13 +16,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +71,10 @@ fun SettingsScreen(
     onReplayOnboarding: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenTerms: () -> Unit,
+    onOpenPlans: () -> Unit = {},
+    onSetSmartDigest: (Boolean) -> Unit = {},
+    onExportBackup: () -> Unit = {},
+    onImportBackup: () -> Unit = {},
 ) {
     val semantic = LocalSemanticColors.current
     var activeSheet by rememberSaveable { mutableStateOf<SettingsSheetType?>(null) }
@@ -87,6 +95,28 @@ fun SettingsScreen(
                 text = "Settings",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+
+        // Active Plan & Dev Preview Switcher
+        item(key = "settings_plan_card") {
+            val ent = state.entitlement
+            ExpressiveSettingRow(
+                icon = Icons.Outlined.WorkspacePremium,
+                title = "Plan: ${ent.activeLabel}",
+                subtitle = if (ent.tier.hasUnlimitedApps) {
+                    "Unlimited apps · nonstop capping · tap to switch preview tier"
+                } else {
+                    "${ent.effectiveMaxApps} apps max · 5h/day · ${ent.adsRemainingToday}/3 rewarded ads left"
+                },
+                position = SegmentedPosition.SINGLE,
+                iconBg = semantic.proAmberContainer,
+                iconTint = semantic.proAmber,
+                badgeText = ent.tier.shortBadge,
+                badgeBg = semantic.proAmberContainer,
+                badgeFg = semantic.onProAmberContainer,
+                onClick = onOpenPlans,
+                modifier = Modifier.testTag("settings_row_plans"),
             )
         }
 
@@ -195,7 +225,57 @@ fun SettingsScreen(
             }
         }
 
-        // Group 2: Appearance
+        // Group 2: QoL & Longevity
+        item(key = "group_qol") {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ExpressiveSectionLabel(title = "QoL & longevity")
+                Spacer(modifier = Modifier.height(6.dp))
+                ExpressiveSettingSwitchRow(
+                    icon = Icons.Outlined.Layers,
+                    title = "Smart digest bundles",
+                    subtitle = "Group overflow alerts into quiet low-priority summaries",
+                    checked = state.smartDigestEnabled,
+                    onCheckedChange = onSetSmartDigest,
+                    position = SegmentedPosition.TOP,
+                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                )
+                ExpressiveSettingRow(
+                    icon = Icons.Outlined.CloudUpload,
+                    title = "Export local backup (JSON)",
+                    subtitle = if (state.entitlement.tier.hasBackupAndExport) {
+                        "Save all rules, channels & settings via file picker"
+                    } else {
+                        "Included with Monthly Pro & Annual Pro"
+                    },
+                    position = SegmentedPosition.MIDDLE,
+                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        if (state.entitlement.tier.hasBackupAndExport) onExportBackup() else onOpenPlans()
+                    },
+                    modifier = Modifier.testTag("settings_export_backup"),
+                )
+                ExpressiveSettingRow(
+                    icon = Icons.Outlined.CloudDownload,
+                    title = "Restore local backup (JSON)",
+                    subtitle = if (state.entitlement.tier.hasBackupAndExport) {
+                        "Import saved rules without storage permissions"
+                    } else {
+                        "Included with Monthly Pro & Annual Pro"
+                    },
+                    position = SegmentedPosition.BOTTOM,
+                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.onSurface,
+                    onClick = {
+                        if (state.entitlement.tier.hasBackupAndExport) onImportBackup() else onOpenPlans()
+                    },
+                    modifier = Modifier.testTag("settings_import_backup"),
+                )
+            }
+        }
+
+        // Group 3: Appearance
         item(key = "group_appearance") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 ExpressiveSectionLabel(title = "Appearance")
@@ -203,7 +283,7 @@ fun SettingsScreen(
                 ExpressiveSettingRow(
                     icon = Icons.Outlined.Palette,
                     title = "Theme",
-                    subtitle = state.themeMode.label,
+                    subtitle = "${state.themeMode.label} · Telemetry ${state.telemetryPollInterval.label}",
                     position = SegmentedPosition.SINGLE,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurface,
@@ -231,7 +311,7 @@ fun SettingsScreen(
                 ExpressiveSettingRow(
                     icon = Icons.Outlined.Gavel,
                     title = "Privacy & terms",
-                    subtitle = "100% offline — no internet permission, no ads",
+                    subtitle = "Local-first · no accounts, no remote tracking",
                     position = SegmentedPosition.MIDDLE,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurface,
@@ -241,7 +321,7 @@ fun SettingsScreen(
                 ExpressiveSettingRow(
                     icon = Icons.Rounded.PlayCircleOutline,
                     title = "Setup walkthrough",
-                    subtitle = "Revisit starter preset and battery tips",
+                    subtitle = "Revisit starter profile and battery tips",
                     position = SegmentedPosition.MIDDLE,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurface,
@@ -250,8 +330,8 @@ fun SettingsScreen(
                 )
                 ExpressiveSettingRow(
                     icon = Icons.Outlined.Info,
-                    title = "NotiCap Lite version",
-                    subtitle = "0.9.0-lite · Android 7.0+",
+                    title = "NotiCap Next version",
+                    subtitle = "0.9.0-next · Dev Monthly preview active",
                     position = SegmentedPosition.BOTTOM,
                     iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
                     iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -261,7 +341,7 @@ fun SettingsScreen(
             }
         }
 
-        // Honest offline footer
+        // Honest local-first footer
         item(key = "settings_privacy_footer") {
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -283,12 +363,12 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "100% offline",
+                            text = "Local-first telemetry",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "NotiCap Lite does not request internet access. All rules and held alerts stay exclusively on your phone.",
+                            text = "All capping rules, held alerts, and hardware metrics stay on your device. Telemetry polling pauses automatically off-screen to save battery.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

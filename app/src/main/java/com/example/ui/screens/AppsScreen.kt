@@ -190,6 +190,56 @@ fun AppsScreen(
             }
         }
 
+        if (!state.entitlement.tier.hasUnlimitedApps) {
+            item(key = "apps_free_slot_meter") {
+                val used = state.cappedAppsCount
+                val max = state.entitlement.effectiveMaxApps
+                val frac = (used.toFloat() / max.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                val semantic = LocalSemanticColors.current
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        1.dp,
+                        if (used >= max) semantic.proAmber.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Free slots: $used / $max capped apps",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = if (used >= max) "Limit reached" else "${max - used} left",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (used >= max) semantic.proAmber else MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { frac },
+                            color = if (used >= max) semantic.proAmber else MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                        )
+                    }
+                }
+            }
+        }
+
         if (!state.listenerPermissionGranted) {
             item(key = "apps_missing_listener") {
                 PermissionAlertBanner(

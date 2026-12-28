@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/img_noticap_normal_1798201667065"
+        android:drawable="@drawable/ic_noticap_next_fg_1798453296263"
         android:gravity="center" />
 </layer-list>

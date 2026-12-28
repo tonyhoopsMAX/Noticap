@@ -89,6 +89,9 @@ fun HomeScreen(
     onExtendFocus: () -> Unit = {},
     onRefreshQuote: () -> Unit = {},
     onOpenInsights: () -> Unit = {},
+    onOpenPlans: () -> Unit = {},
+    onWatchAdPlus2h: () -> Unit = {},
+    onOpenMetrics: () -> Unit = {},
 ) {
     val semantic = LocalSemanticColors.current
     val haptics = LocalHapticFeedback.current
@@ -126,15 +129,40 @@ fun HomeScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        // Header: NotiCap + labeled Filtering status + Pause/Resume button
+        // Header: NotiCap Next + Active Plan Badge + Filtering status + Pause/Resume button
         item(key = "home_header") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "NotiCap Lite",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "NotiCap Next",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    val tierBadgeColor = if (state.entitlement.tier.isPaid) semantic.proAmber else MaterialTheme.colorScheme.onSurfaceVariant
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = tierBadgeColor.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, tierBadgeColor.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenPlans)
+                            .testTag("home_plan_pill"),
+                    ) {
+                        Text(
+                            text = state.entitlement.activeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tierBadgeColor,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            maxLines = 1,
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -209,6 +237,116 @@ fun HomeScreen(
                     onSecondaryAction = onOpenNotificationAccess,
                     modifier = Modifier.testTag("fix_service_button"),
                 )
+            }
+        }
+
+        // Free 5-Hour Session Gate or Pro Nonstop Status + Hardware Pulse Strip
+        item(key = "home_session_and_pulse") {
+            val ent = state.entitlement
+            val hw = state.hardwareTelemetry
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!ent.tier.hasNonstopCapping) {
+                    val remSec = (ent.remainingCappingMs / 1000L).toInt().coerceAtLeast(0)
+                    val hrs = remSec / 3600
+                    val mins = (remSec % 3600) / 60
+                    val secs = remSec % 60
+                    val sessionColor = if (ent.isDailyLimitExhausted) MaterialTheme.colorScheme.error else semantic.proAmber
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = sessionColor.copy(alpha = 0.1f),
+                        border = BorderStroke(1.dp, sessionColor.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth().testTag("home_free_session_card"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = if (ent.isDailyLimitExhausted) {
+                                        "5h daily Free limit reached"
+                                    } else {
+                                        "Free capping: %dh %02dm %02ds left".format(hrs, mins, secs)
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Midnight reset",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { ent.cappingProgressFraction },
+                                color = sessionColor,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = onWatchAdPlus2h,
+                                    enabled = ent.canWatchRewardedAd,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                ) {
+                                    Text("Ad +2h (${ent.adsRemainingToday}/3)")
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenPlans,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                ) {
+                                    Text("Go Unlimited")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Compact live Hardware Pulse bar tapping into Metrics tab
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenMetrics)
+                        .testTag("home_hardware_pulse"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        val bat = if (hw.batteryPercent >= 0) "${hw.batteryPercent}%" else "—"
+                        val temp = hw.batteryTempCelsius?.let { "%.1f°C".format(it) } ?: "—"
+                        Text(
+                            text = "Battery $bat · $temp · ${hw.thermalLevel.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "Metrics ›",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
         }
 

@@ -3,7 +3,6 @@ package com.example.ui.theme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -16,211 +15,167 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import com.example.util.AppLanguage
-import com.example.util.LocalAppLanguage
-import com.example.util.LocalAppStrings
-import com.example.util.stringsForLanguage
 
 val LocalSemanticColors = staticCompositionLocalOf {
     SemanticColors(
-        allowed = CalmMintLight,
-        allowedContainer = CalmMintContainerLight,
-        onAllowedContainer = CalmOnMintContainerLight,
-        held = Color(0xFF3E5650),
-        heldContainer = Color(0xFFE5EFEC),
-        onHeldContainer = Color(0xFF1A302A),
-        warning = CalmWarningLight,
-        warningContainer = CalmWarningContainerLight,
-        onWarningContainer = CalmOnWarningContainerLight,
-        exception = Color(0xFF285F6B),
-        exceptionContainer = Color(0xFFDCEEF2),
-        onExceptionContainer = Color(0xFF0E323A),
+        allowed = NextTealDark,
+        allowedContainer = NextTealContainerDark,
+        onAllowedContainer = NextOnTealContainerDark,
+        held = DarkOnSurfaceVariant,
+        heldContainer = DarkSurfaceVariant,
+        onHeldContainer = DarkOnSurface,
+        warning = NextAmberDark,
+        warningContainer = NextAmberContainerDark,
+        onWarningContainer = NextOnAmberContainerDark,
+        exception = NextInfoDark,
+        exceptionContainer = NextInfoContainerDark,
+        onExceptionContainer = NextOnInfoContainerDark,
+        proAmber = NextAmberDark,
+        proAmberContainer = NextAmberContainerDark,
+        onProAmberContainer = NextOnAmberContainerDark,
     )
 }
 
-val AppShapes = Shapes(
+private val NextShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
-
-private fun buildCalmColorScheme(isDark: Boolean, isAmoled: Boolean): ColorScheme {
-    val bg = when {
-        isAmoled -> AmoledBackground
-        isDark -> DarkBackground
-        else -> LightBackground
-    }
-    val surface = when {
-        isAmoled -> AmoledSurface
-        isDark -> DarkSurface
-        else -> LightSurface
-    }
-    val surfaceVariant = when {
-        isAmoled -> AmoledSurfaceVariant
-        isDark -> DarkSurfaceVariant
-        else -> LightSurfaceVariant
-    }
-    val surfaceContainerLow = when {
-        isAmoled -> Color(0xFF091311)
-        isDark -> DarkSurface
-        else -> LightSurface
-    }
-    val surfaceContainer = when {
-        isAmoled -> Color(0xFF0D1816)
-        isDark -> Color(0xFF112622)
-        else -> Color(0xFFEEF4F2)
-    }
-    val surfaceContainerHigh = when {
-        isAmoled -> AmoledSurfaceVariant
-        isDark -> DarkSurfaceVariant
-        else -> Color(0xFFE5EFEC)
-    }
-    val outline = if (isAmoled) AmoledOutline else if (isDark) DarkOutline else LightOutline
-    val outlineVariant = if (isAmoled) AmoledOutlineVariant else if (isDark) DarkOutlineVariant else LightOutlineVariant
-    val onSurface = if (isDark || isAmoled) DarkOnSurface else LightOnSurface
-    val onSurfaceVariant = if (isDark || isAmoled) DarkOnSurfaceVariant else LightOnSurfaceVariant
-
-    return if (isDark || isAmoled) {
-        darkColorScheme(
-            primary = CalmMintDark,
-            onPrimary = CalmOnMintDark,
-            primaryContainer = CalmMintContainerDark,
-            onPrimaryContainer = CalmOnMintContainerDark,
-            secondary = Color(0xFF8CC5B6),
-            onSecondary = CalmOnMintDark,
-            secondaryContainer = Color(0xFF142E28),
-            onSecondaryContainer = Color(0xFFD2ECE5),
-            tertiary = CalmWarningDark,
-            onTertiary = Color(0xFF2E2004),
-            tertiaryContainer = CalmWarningContainerDark,
-            onTertiaryContainer = CalmOnWarningContainerDark,
-            background = bg,
-            onBackground = onSurface,
-            surface = surface,
-            onSurface = onSurface,
-            surfaceVariant = surfaceVariant,
-            onSurfaceVariant = onSurfaceVariant,
-            surfaceContainerLowest = bg,
-            surfaceContainerLow = surfaceContainerLow,
-            surfaceContainer = surfaceContainer,
-            surfaceContainerHigh = surfaceContainerHigh,
-            surfaceContainerHighest = Color(0xFF1B342E),
-            outline = outline,
-            outlineVariant = outlineVariant,
-            error = CalmErrorDark,
-            onError = CalmOnErrorDark,
-            errorContainer = CalmErrorContainerDark,
-            onErrorContainer = CalmOnErrorContainerDark,
-        )
-    } else {
-        lightColorScheme(
-            primary = CalmMintLight,
-            onPrimary = CalmOnMintLight,
-            primaryContainer = CalmMintContainerLight,
-            onPrimaryContainer = CalmOnMintContainerLight,
-            secondary = Color(0xFF285F52),
-            onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE0EFEA),
-            onSecondaryContainer = Color(0xFF0E2B24),
-            tertiary = CalmWarningLight,
-            onTertiary = Color.White,
-            tertiaryContainer = CalmWarningContainerLight,
-            onTertiaryContainer = CalmOnWarningContainerLight,
-            background = bg,
-            onBackground = onSurface,
-            surface = surface,
-            onSurface = onSurface,
-            surfaceVariant = surfaceVariant,
-            onSurfaceVariant = onSurfaceVariant,
-            surfaceContainerLowest = Color.White,
-            surfaceContainerLow = surfaceContainerLow,
-            surfaceContainer = surfaceContainer,
-            surfaceContainerHigh = surfaceContainerHigh,
-            surfaceContainerHighest = Color(0xFFDCE7E3),
-            outline = outline,
-            outlineVariant = outlineVariant,
-            error = CalmErrorLight,
-            onError = CalmOnErrorLight,
-            errorContainer = CalmErrorContainerLight,
-            onErrorContainer = CalmOnErrorContainerLight,
-        )
-    }
-}
-
-private fun buildSemanticColors(isDark: Boolean, isAmoled: Boolean): SemanticColors {
-    return if (isDark || isAmoled) {
-        SemanticColors(
-            allowed = CalmMintDark,
-            allowedContainer = CalmMintContainerDark,
-            onAllowedContainer = CalmOnMintContainerDark,
-            held = Color(0xFFA7B8B2),
-            heldContainer = if (isAmoled) Color(0xFF12211D) else Color(0xFF142A25),
-            onHeldContainer = Color(0xFFE6EFEC),
-            warning = CalmWarningDark,
-            warningContainer = CalmWarningContainerDark,
-            onWarningContainer = CalmOnWarningContainerDark,
-            exception = Color(0xFF8CCBD6),
-            exceptionContainer = Color(0xFF123036),
-            onExceptionContainer = Color(0xFFCDECEF),
-        )
-    } else {
-        SemanticColors(
-            allowed = CalmMintLight,
-            allowedContainer = CalmMintContainerLight,
-            onAllowedContainer = CalmOnMintContainerLight,
-            held = Color(0xFF3E5650),
-            heldContainer = Color(0xFFE5EFEC),
-            onHeldContainer = Color(0xFF1A302A),
-            warning = CalmWarningLight,
-            warningContainer = CalmWarningContainerLight,
-            onWarningContainer = CalmOnWarningContainerLight,
-            exception = Color(0xFF216270),
-            exceptionContainer = Color(0xFFDAEFF3),
-            onExceptionContainer = Color(0xFF0B313A),
-        )
-    }
-}
 
 @Composable
 fun NotiCapTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit,
 ) {
-    val systemDark = isSystemInDarkTheme()
-    val isAmoled = themeMode == ThemeMode.AMOLED
     val isDark = when (themeMode) {
-        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-        ThemeMode.AMOLED -> true
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
+    }
+    val isAmoled = themeMode == ThemeMode.AMOLED
+
+    val colorScheme = if (isDark) {
+        darkColorScheme(
+            primary = NextTealDark,
+            onPrimary = NextOnTealDark,
+            primaryContainer = NextTealContainerDark,
+            onPrimaryContainer = NextOnTealContainerDark,
+            secondary = NextAmberDark,
+            onSecondary = NextOnAmberDark,
+            secondaryContainer = NextAmberContainerDark,
+            onSecondaryContainer = NextOnAmberContainerDark,
+            tertiary = NextInfoDark,
+            onTertiary = Color(0xFF062133),
+            tertiaryContainer = NextInfoContainerDark,
+            onTertiaryContainer = NextOnInfoContainerDark,
+            background = if (isAmoled) AmoledBackground else DarkBackground,
+            onBackground = DarkOnSurface,
+            surface = if (isAmoled) AmoledBackground else DarkBackground,
+            onSurface = DarkOnSurface,
+            surfaceVariant = if (isAmoled) AmoledSurfaceVariant else DarkSurfaceVariant,
+            onSurfaceVariant = DarkOnSurfaceVariant,
+            surfaceContainerLowest = if (isAmoled) AmoledBackground else DarkBackground,
+            surfaceContainerLow = if (isAmoled) AmoledSurface else DarkSurface,
+            surfaceContainer = if (isAmoled) AmoledSurface else DarkSurface,
+            surfaceContainerHigh = if (isAmoled) AmoledSurfaceVariant else DarkSurfaceVariant,
+            surfaceContainerHighest = if (isAmoled) AmoledSurfaceVariant else DarkSurfaceHighest,
+            outline = if (isAmoled) AmoledOutline else DarkOutline,
+            outlineVariant = if (isAmoled) AmoledOutlineVariant else DarkOutlineVariant,
+            error = NextErrorDark,
+            onError = NextOnErrorDark,
+            errorContainer = NextErrorContainerDark,
+            onErrorContainer = NextOnErrorContainerDark,
+        )
+    } else {
+        lightColorScheme(
+            primary = NextTealLight,
+            onPrimary = NextOnTealLight,
+            primaryContainer = NextTealContainerLight,
+            onPrimaryContainer = NextOnTealContainerLight,
+            secondary = NextAmberLight,
+            onSecondary = NextOnAmberLight,
+            secondaryContainer = NextAmberContainerLight,
+            onSecondaryContainer = NextOnAmberContainerLight,
+            tertiary = NextInfoLight,
+            onTertiary = Color.White,
+            tertiaryContainer = NextInfoContainerLight,
+            onTertiaryContainer = NextOnInfoContainerLight,
+            background = LightBackground,
+            onBackground = LightOnSurface,
+            surface = LightBackground,
+            onSurface = LightOnSurface,
+            surfaceVariant = LightSurfaceVariant,
+            onSurfaceVariant = LightOnSurfaceVariant,
+            surfaceContainerLowest = LightSurface,
+            surfaceContainerLow = LightSurface,
+            surfaceContainer = LightSurface,
+            surfaceContainerHigh = LightSurfaceVariant,
+            surfaceContainerHighest = LightSurfaceHighest,
+            outline = LightOutline,
+            outlineVariant = LightOutlineVariant,
+            error = NextErrorLight,
+            onError = NextOnErrorLight,
+            errorContainer = NextErrorContainerLight,
+            onErrorContainer = NextOnErrorContainerLight,
+        )
     }
 
-    val colorScheme = buildCalmColorScheme(isDark, isAmoled)
-    val semanticColors = buildSemanticColors(isDark, isAmoled)
+    val semanticColors = if (isDark) {
+        SemanticColors(
+            allowed = NextTealDark,
+            allowedContainer = NextTealContainerDark,
+            onAllowedContainer = NextOnTealContainerDark,
+            held = DarkOnSurfaceVariant,
+            heldContainer = if (isAmoled) AmoledSurfaceVariant else DarkSurfaceVariant,
+            onHeldContainer = DarkOnSurface,
+            warning = NextAmberDark,
+            warningContainer = NextAmberContainerDark,
+            onWarningContainer = NextOnAmberContainerDark,
+            exception = NextInfoDark,
+            exceptionContainer = NextInfoContainerDark,
+            onExceptionContainer = NextOnInfoContainerDark,
+            proAmber = NextAmberDark,
+            proAmberContainer = NextAmberContainerDark,
+            onProAmberContainer = NextOnAmberContainerDark,
+        )
+    } else {
+        SemanticColors(
+            allowed = NextTealLight,
+            allowedContainer = NextTealContainerLight,
+            onAllowedContainer = NextOnTealContainerLight,
+            held = LightOnSurfaceVariant,
+            heldContainer = LightSurfaceVariant,
+            onHeldContainer = LightOnSurface,
+            warning = NextAmberLight,
+            warningContainer = NextAmberContainerLight,
+            onWarningContainer = NextOnAmberContainerLight,
+            exception = NextInfoLight,
+            exceptionContainer = NextInfoContainerLight,
+            onExceptionContainer = NextOnInfoContainerLight,
+            proAmber = NextAmberLight,
+            proAmberContainer = NextAmberContainerLight,
+            onProAmberContainer = NextOnAmberContainerLight,
+        )
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as? Activity)?.window
-            if (window != null) {
-                WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !isDark
-                    isAppearanceLightNavigationBars = !isDark
-                }
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !isDark
+                isAppearanceLightNavigationBars = !isDark
             }
         }
     }
 
-    CompositionLocalProvider(
-        LocalSemanticColors provides semanticColors,
-        LocalAppStrings provides stringsForLanguage(AppLanguage.ENGLISH),
-        LocalAppLanguage provides AppLanguage.ENGLISH,
-    ) {
+    CompositionLocalProvider(LocalSemanticColors provides semanticColors) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
-            shapes = AppShapes,
+            typography = buildTypography(),
+            shapes = NextShapes,
             content = content,
         )
     }

@@ -36,6 +36,18 @@ import com.example.service.NotiCapListenerService
 import com.example.ui.theme.ThemeMode
 import com.example.util.DeviceIntegration
 import com.example.util.HealthCheckHelper
+import android.os.SystemClock
+import com.example.data.AnalyticsSummary
+import com.example.data.AppShareEntry
+import com.example.data.DailyStat
+import com.example.data.EnginePrecisionStats
+import com.example.data.EntitlementSnapshot
+import com.example.data.HardwareTelemetrySnapshot
+import com.example.data.NextPlanConstants
+import com.example.data.PlanTier
+import com.example.data.RewardedAdReward
+import com.example.data.TelemetryPollInterval
+import com.example.util.HardwareTelemetrySampler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -50,7 +62,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -65,9 +80,14 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     private var focusJob: Job? = null
     private var bannerJob: Job? = null
     private var toastJob: Job? = null
+    private var telemetryJob: Job? = null
+    private var cappingSessionJob: Job? = null
+    private var isAppInForeground = true
+    private var lastSessionTickElapsedMs = 0L
     private var testSeq = 1
 
     private val timeFormatter = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val dayFormatter = SimpleDateFormat("EEE", Locale.getDefault())
 
     @Volatile private var cachedListenerPerm = false
     @Volatile private var cachedPostNotifPerm = false
@@ -83,6 +103,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         }
         observePersistedState()
         observeChannelCaps()
+        refreshHardwareTelemetryNow()
     }
 
     private fun observeChannelCaps() {
@@ -155,6 +176,38 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                 val heldInboxCount = repository.dao.getHeldEventsOnce().size
                 val remainingFocus = ((prefs.focusEndTimeMs - now) / 1000L).toInt().coerceAtLeast(0)
 
+                val effectiveTier = if (prefs.planTier == PlanTier.DAILY_PASS &&
+                    prefs.planExpiresAtMs in 1L..now
+                ) {
+                    PlanTier.FREE
+                } else {
+                    prefs.planTier
+                }
+                val entitlement = EntitlementSnapshot(
+                    tier = effectiveTier,
+                    isDevMonthlyApplied = prefs.isDevMonthlyApplied && effectiveTier == PlanTier.MONTHLY_PRO,
+                    planExpiresAtMs = prefs.planExpiresAtMs,
+                    usageDateKey = prefs.usageDateKey,
+                    activeElapsedMs = prefs.cappingActiveElapsedMs,
+                    bonusCappingMs = prefs.bonusCappingMs,
+                    bonusAppSlots = prefs.bonusAppSlots,
+                    metricsPeekUntilMs = prefs.metricsPeekUntilMs,
+                    rewardedAdsWatchedToday = prefs.rewardedAdsWatchedToday,
+                    nowMs = now,
+                )
+
+                val dailyStats = computeSevenDayStats(recentEvents, now)
+                val analyticsSummary = computeAnalyticsSummary(recentEvents, mappedApps)
+                val wakeupsAvoided = exactHeldToday + prefs.burstsCoalescedToday + prefs.duplicatesSuppressedToday
+                val engineStats = EnginePrecisionStats(
+                    duplicatesSuppressedToday = prefs.duplicatesSuppressedToday,
+                    burstsCoalescedToday = prefs.burstsCoalescedToday,
+                    otpFailOpensToday = prefs.otpFailOpensToday,
+                    lastProbeLatencyMs = prefs.lastProbeLatencyMs.takeIf { it >= 0L },
+                    estimatedWakeupsAvoidedToday = wakeupsAvoided,
+                    estimatedMinutesSavedToday = ((exactHeldToday * 1.4f)).toInt(),
+                )
+
                 ComputedSnapshot(
                     prefs = prefs,
                     listenerConnected = listenerConnected,
@@ -165,6 +218,10 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     exactHeldWeek = exactHeldWeek,
                     heldInboxCount = heldInboxCount,
                     remainingFocus = remainingFocus,
+                    entitlement = entitlement,
+                    dailyStats = dailyStats,
+                    analyticsSummary = analyticsSummary,
+                    engineStats = engineStats,
                 )
             }.flowOn(Dispatchers.Default)
                 .collect { snap ->
@@ -203,12 +260,19 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                             repeatBreakthroughEnabled = prefs.repeatBreakthroughEnabled,
                             calmModeEnabled = prefs.calmModeEnabled,
                             autoPurgeDays = prefs.autoPurgeDays,
+                            smartDigestEnabled = prefs.smartDigestEnabled,
+                            telemetryPollInterval = prefs.telemetryPollInterval,
+                            entitlement = snap.entitlement,
+                            dailyStats = snap.dailyStats,
+                            analyticsSummary = snap.analyticsSummary,
+                            engineStats = snap.engineStats,
                             isReady = true,
                         )
                     }
                     if (snap.remainingFocus > 0 && focusJob?.isActive != true) {
                         startFocusTicker(prefs.focusEndTimeMs)
                     }
+                    syncFreeSessionTicker(snap.entitlement, prefs.masterEnabled)
                 }
         }
     }
@@ -252,6 +316,73 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectTab(tab: MainTab) {
         _uiState.update { it.copy(currentTab = tab, selectedAppId = null) }
+        if (tab == MainTab.METRICS) {
+            refreshHardwareTelemetryNow()
+            startMetricsPollingIfActive()
+        } else {
+            stopMetricsPolling()
+        }
+    }
+
+    fun onAppLifecycleChanged(inForeground: Boolean) {
+        isAppInForeground = inForeground
+        if (inForeground && _uiState.value.currentTab == MainTab.METRICS) {
+            refreshHardwareTelemetryNow()
+            startMetricsPollingIfActive()
+        } else if (!inForeground) {
+            stopMetricsPolling()
+        }
+    }
+
+    fun refreshHardwareTelemetryNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val snap = HardwareTelemetrySampler.sample(appContext)
+            _uiState.update { it.copy(hardwareTelemetry = snap) }
+        }
+    }
+
+    private fun startMetricsPollingIfActive() {
+        telemetryJob?.cancel()
+        if (!isAppInForeground || _uiState.value.currentTab != MainTab.METRICS) return
+        telemetryJob = viewModelScope.launch(Dispatchers.IO) {
+            while (isAppInForeground && _uiState.value.currentTab == MainTab.METRICS) {
+                val snap = HardwareTelemetrySampler.sample(appContext)
+                _uiState.update { it.copy(hardwareTelemetry = snap) }
+                val intervalSec = _uiState.value.telemetryPollInterval.seconds.coerceIn(1, 10)
+                delay(intervalSec * 1000L)
+            }
+        }
+    }
+
+    private fun stopMetricsPolling() {
+        telemetryJob?.cancel()
+        telemetryJob = null
+    }
+
+    private fun syncFreeSessionTicker(entitlement: EntitlementSnapshot, masterEnabled: Boolean) {
+        val shouldTick = !entitlement.tier.hasNonstopCapping && masterEnabled && !entitlement.isDailyLimitExhausted
+        if (!shouldTick) {
+            cappingSessionJob?.cancel()
+            cappingSessionJob = null
+            lastSessionTickElapsedMs = 0L
+            return
+        }
+        if (cappingSessionJob?.isActive == true) return
+        lastSessionTickElapsedMs = SystemClock.elapsedRealtime()
+        cappingSessionJob = viewModelScope.launch {
+            while (true) {
+                delay(10_000L)
+                val nowElapsed = SystemClock.elapsedRealtime()
+                val delta = (nowElapsed - lastSessionTickElapsedMs).coerceIn(0L, 60_000L)
+                lastSessionTickElapsedMs = nowElapsed
+                val prefs = repository.preferences.getOnce()
+                val todayKey = StoredPreferences.todayKey()
+                val nextElapsed = if (prefs.usageDateKey == todayKey) prefs.cappingActiveElapsedMs + delta else delta
+                repository.preferences.update { ed ->
+                    ed.setCappingElapsed(todayKey, nextElapsed)
+                }
+            }
+        }
     }
 
     fun openAppDetail(appId: String) {
@@ -273,7 +404,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     fun completeOnboarding() {
         viewModelScope.launch {
             repository.preferences.update { it.setOnboardingDone(true) }
-            showToast("NotiCap Lite is ready")
+            showToast("NotiCap Next is ready · Dev Monthly active")
         }
     }
 
@@ -290,7 +421,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         when (action) {
             "notificationAccess" -> {
                 DeviceIntegration.openNotificationListenerSettings(appContext)
-                showToast("Enable NotiCap Lite in Notification access")
+                showToast("Enable NotiCap Next in Notification access")
             }
             "postNotifications" -> {
                 DeviceIntegration.openAppNotificationSettings(appContext)
@@ -310,7 +441,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     repository.preferences.update { it.setAutostartDone(true) }
                 }
                 showToast(
-                    if (opened) "Turn ON Autostart for NotiCap Lite" else "Opened app settings",
+                    if (opened) "Turn ON Autostart for NotiCap Next" else "Opened app settings",
                 )
             }
             "lockedInRecents" -> {
@@ -367,7 +498,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     fun fixServiceHealth() {
         if (!DeviceIntegration.isNotificationListenerEnabled(appContext)) {
             DeviceIntegration.openNotificationListenerSettings(appContext)
-            showToast("Turn ON Notification access for NotiCap Lite")
+            showToast("Turn ON Notification access for NotiCap Next")
             return
         }
         val restarted = NotiCapListenerService.forceRestartListener(appContext)
@@ -490,7 +621,23 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun updateAppMode(appId: String, mode: AppMode) = mutateRule(appId) { it.copy(modeName = mode.name) }
+    fun updateAppMode(appId: String, mode: AppMode) {
+        val state = _uiState.value
+        val existingApp = state.apps.find { it.id == appId }
+        val wantsCapped = mode != AppMode.UNLIMITED
+        val wasCapped = existingApp != null && existingApp.mode != AppMode.UNLIMITED && !existingApp.alwaysAllowAll
+        if (wantsCapped && !wasCapped && !state.entitlement.tier.hasUnlimitedApps &&
+            state.cappedAppsCount >= state.entitlement.effectiveMaxApps
+        ) {
+            _uiState.update { it.copy(slotLimitBlockedAppName = existingApp?.name ?: "This app") }
+            return
+        }
+        mutateRule(appId) { it.copy(modeName = mode.name) }
+    }
+
+    fun dismissSlotLimitDialog() {
+        _uiState.update { it.copy(slotLimitBlockedAppName = null) }
+    }
 
     fun updateAppLimit(appId: String, newLimit: Int) =
         mutateRule(appId) { it.copy(limitCount = newLimit.coerceIn(0, 100)) }
@@ -819,6 +966,191 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setSmartDigestEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.preferences.update { it.setSmartDigestEnabled(enabled) }
+        }
+    }
+
+    fun setTelemetryPollInterval(interval: TelemetryPollInterval) {
+        viewModelScope.launch {
+            repository.preferences.update { it.setTelemetryPollInterval(interval) }
+            if (_uiState.value.currentTab == MainTab.METRICS && isAppInForeground) {
+                startMetricsPollingIfActive()
+            }
+            showToast("Telemetry refresh: ${interval.label}")
+        }
+    }
+
+    // --- Plans, Dev Switcher & Rewarded Ad Flow ---
+
+    fun setPlansSheetOpen(open: Boolean) {
+        _uiState.update { it.copy(showPlansSheet = open) }
+    }
+
+    fun selectPlanTier(tier: PlanTier) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val expiresAt = when (tier) {
+                PlanTier.DAILY_PASS -> now + NextPlanConstants.DAILY_PASS_DURATION_MS
+                PlanTier.FREE, PlanTier.MONTHLY_PRO, PlanTier.ANNUAL_PRO -> 0L
+            }
+            val isDevMonthly = tier == PlanTier.MONTHLY_PRO
+            repository.preferences.update { ed ->
+                ed.setPlan(tier = tier, isDevMonthly = isDevMonthly, expiresAtMs = expiresAt)
+            }
+            showToast(
+                when (tier) {
+                    PlanTier.FREE -> "Switched to Free preview (10 apps · 5h/day)"
+                    PlanTier.DAILY_PASS -> "Daily Pass active (24h nonstop)"
+                    PlanTier.MONTHLY_PRO -> "Monthly Pro active (Dev package)"
+                    PlanTier.ANNUAL_PRO -> "Annual Pro active (All features)"
+                },
+            )
+        }
+    }
+
+    fun simulateDailyLimitExhausted() {
+        viewModelScope.launch {
+            val today = StoredPreferences.todayKey()
+            repository.preferences.update { ed ->
+                ed.setPlan(PlanTier.FREE, isDevMonthly = false, expiresAtMs = 0L)
+                ed.setCappingElapsed(today, NextPlanConstants.FREE_BASE_CAPPING_MS + 60_000L)
+            }
+            showToast("Simulated 5h Free limit reached")
+        }
+    }
+
+    fun resetDailyLimitsAndAds() {
+        viewModelScope.launch {
+            val today = StoredPreferences.todayKey()
+            repository.preferences.update { ed ->
+                ed.resetDailyLimits(today)
+                ed.setMetricsPeekUntilMs(0L)
+            }
+            showToast("Daily timer, bonus slots & 3/3 ads reset")
+        }
+    }
+
+    fun requestRewardedAd(reward: RewardedAdReward) {
+        val entitlement = _uiState.value.entitlement
+        if (!entitlement.canWatchRewardedAd) {
+            showToast("Daily ad limit reached (3/3 used today)")
+            return
+        }
+        _uiState.update { it.copy(pendingAdReward = reward, slotLimitBlockedAppName = null) }
+    }
+
+    fun dismissRewardedAd() {
+        _uiState.update { it.copy(pendingAdReward = null) }
+    }
+
+    fun completeRewardedAd(reward: RewardedAdReward) {
+        viewModelScope.launch {
+            val prefs = repository.preferences.getOnce()
+            if (prefs.rewardedAdsWatchedToday >= NextPlanConstants.MAX_REWARDED_ADS_PER_DAY) {
+                _uiState.update { it.copy(pendingAdReward = null) }
+                showToast("All 3 daily rewarded ads used")
+                return@launch
+            }
+            val today = StoredPreferences.todayKey()
+            val nextAdCount = (prefs.rewardedAdsWatchedToday + 1).coerceAtMost(NextPlanConstants.MAX_REWARDED_ADS_PER_DAY)
+            repository.preferences.update { ed ->
+                ed.setRewardedAdsWatchedToday(today, nextAdCount)
+                when (reward) {
+                    RewardedAdReward.SKIP_RESET_PLUS_2H ->
+                        ed.setBonusCappingMs(today, prefs.bonusCappingMs + NextPlanConstants.AD_BONUS_CAPPING_MS)
+                    RewardedAdReward.BONUS_FIVE_SLOTS ->
+                        ed.setBonusAppSlots(today, prefs.bonusAppSlots + NextPlanConstants.AD_BONUS_APP_SLOTS)
+                    RewardedAdReward.METRICS_PEEK_24H ->
+                        ed.setMetricsPeekUntilMs(System.currentTimeMillis() + NextPlanConstants.AD_METRICS_PEEK_MS)
+                }
+            }
+            _uiState.update { it.copy(pendingAdReward = null) }
+            showToast("Unlocked ${reward.shortAction} · ${3 - nextAdCount}/3 ads left")
+        }
+    }
+
+    // --- Local Backup, Restore & Telemetry Export (SAF, zero storage permissions) ---
+
+    suspend fun exportBackupJson(): String = repository.exportBackupJson()
+
+    suspend fun importBackupJson(json: String): Int = repository.importBackupJson(json)
+
+    fun exportMetricsCsv(): String {
+        val state = _uiState.value
+        val hw = state.hardwareTelemetry
+        val sb = StringBuilder()
+        sb.appendLine("metric,value")
+        sb.appendLine("device_model,\"${hw.deviceModel}\"")
+        sb.appendLine("android_release,\"${hw.androidRelease} (API ${hw.sdkInt})\"")
+        sb.appendLine("soc_manufacturer,\"${hw.socManufacturer}\"")
+        sb.appendLine("soc_model,\"${hw.socModel}\"")
+        sb.appendLine("thermal_status,\"${hw.thermalLevel.label}\"")
+        sb.appendLine("battery_percent,${hw.batteryPercent}")
+        sb.appendLine("battery_status,\"${hw.batteryStatusLabel}\"")
+        sb.appendLine("battery_voltage_mv,${hw.batteryVoltageMv}")
+        sb.appendLine("battery_temp_c,${hw.batteryTempCelsius ?: "N/A"}")
+        sb.appendLine("battery_current_ma,${hw.batteryCurrentNowMa ?: "N/A"}")
+        sb.appendLine("ram_used_mb,${hw.ramUsedMb}")
+        sb.appendLine("ram_total_mb,${hw.ramTotalMb}")
+        sb.appendLine("storage_free_gb,${"%.2f".format(Locale.US, hw.storageFreeGb)}")
+        sb.appendLine("storage_total_gb,${"%.2f".format(Locale.US, hw.storageTotalGb)}")
+        sb.appendLine("held_today,${state.totalHeldRecordedToday}")
+        sb.appendLine("allowed_today,${state.totalAllowedToday}")
+        sb.appendLine("duplicates_suppressed_today,${state.engineStats.duplicatesSuppressedToday}")
+        sb.appendLine("bursts_coalesced_today,${state.engineStats.burstsCoalescedToday}")
+        sb.appendLine("otp_failopens_today,${state.engineStats.otpFailOpensToday}")
+        sb.appendLine()
+        sb.appendLine("day,allowed,held")
+        state.dailyStats.forEach { d ->
+            sb.appendLine("${d.dayLabel},${d.allowed},${d.held}")
+        }
+        return sb.toString()
+    }
+
+    fun exportMetricsJson(): String {
+        val state = _uiState.value
+        val hw = state.hardwareTelemetry
+        val root = JSONObject()
+        root.put("app", "NotiCap Next 0.9.0-next")
+        root.put("plan", state.entitlement.activeLabel)
+        root.put("exportedAtMs", System.currentTimeMillis())
+        root.put(
+            "hardware",
+            JSONObject().apply {
+                put("device", hw.deviceModel)
+                put("android", hw.androidRelease)
+                put("sdk", hw.sdkInt)
+                put("socManufacturer", hw.socManufacturer)
+                put("socModel", hw.socModel)
+                put("cpuCores", hw.cpuCoreCount)
+                put("thermal", hw.thermalLevel.label)
+                put("batteryPercent", hw.batteryPercent)
+                put("batteryVoltageMv", hw.batteryVoltageMv)
+                put("batteryTempC", hw.batteryTempCelsius ?: JSONObject.NULL)
+                put("batteryCurrentMa", hw.batteryCurrentNowMa ?: JSONObject.NULL)
+                put("ramUsedMb", hw.ramUsedMb)
+                put("ramTotalMb", hw.ramTotalMb)
+                put("storageFreeGb", hw.storageFreeGb)
+                put("storageTotalGb", hw.storageTotalGb)
+            },
+        )
+        root.put(
+            "analytics7d",
+            JSONArray().apply {
+                state.dailyStats.forEach { d ->
+                    put(JSONObject().apply {
+                        put("day", d.dayLabel)
+                        put("allowed", d.allowed)
+                        put("held", d.held)
+                    })
+                }
+            },
+        )
+        return root.toString(2)
+    }
+
     fun setDemoSheetOpen(open: Boolean) {
         _uiState.update { it.copy(isDemoSheetOpen = open) }
     }
@@ -988,6 +1320,56 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         )
     }
 
+    private fun computeSevenDayStats(events: List<NotificationEventEntity>, nowMs: Long): List<DailyStat> {
+        val cal = Calendar.getInstance()
+        return (6 downTo 0).map { daysAgo ->
+            cal.timeInMillis = nowMs - daysAgo * 24L * 3_600_000L
+            cal.set(Calendar.HOUR_OF_DAY, 0)
+            cal.set(Calendar.MINUTE, 0)
+            cal.set(Calendar.SECOND, 0)
+            cal.set(Calendar.MILLISECOND, 0)
+            val start = cal.timeInMillis
+            val end = start + 24L * 3_600_000L
+            val dayEvents = events.filter { it.timestampMs in start until end }
+            val allowed = dayEvents.count { it.status == "ALLOWED" || it.status == "EXCEPTION" }
+            val held = dayEvents.count { it.status == "HELD" || it.status == "BUNDLE" || it.status == "DISMISSED" }
+            val label = synchronized(dayFormatter) { dayFormatter.format(Date(start)) }
+            DailyStat(dayLabel = label, allowed = allowed, held = held)
+        }
+    }
+
+    private fun computeAnalyticsSummary(
+        events: List<NotificationEventEntity>,
+        apps: List<ManagedApp>,
+    ): AnalyticsSummary {
+        val held = events.count { it.status == "HELD" || it.status == "BUNDLE" || it.status == "DISMISSED" }
+        val allowed = events.count { it.status == "ALLOWED" }
+        val exceptions = events.count { it.status == "EXCEPTION" }
+        val total = (held + allowed + exceptions).coerceAtLeast(1)
+        val quietRate = if (held + allowed + exceptions == 0) 0 else ((held * 100f) / total.toFloat()).toInt()
+        val appMap = apps.associateBy { it.id }
+        val topNoisy = events
+            .groupBy { it.packageName }
+            .map { (pkg, list) ->
+                AppShareEntry(
+                    packageName = pkg,
+                    appName = appMap[pkg]?.name ?: list.firstOrNull()?.appName ?: pkg,
+                    heldCount = list.count { it.status == "HELD" || it.status == "BUNDLE" || it.status == "DISMISSED" },
+                    allowedCount = list.count { it.status == "ALLOWED" || it.status == "EXCEPTION" },
+                )
+            }
+            .sortedByDescending { it.total }
+            .take(5)
+        return AnalyticsSummary(
+            totalHeld7d = held,
+            totalAllowed7d = allowed,
+            totalExceptions7d = exceptions,
+            quietRatePercent = quietRate,
+            avgHeldPerDay = held / 7f,
+            topNoisyApps = topNoisy,
+        )
+    }
+
     private data class ComputedSnapshot(
         val prefs: StoredPreferences,
         val listenerConnected: Boolean,
@@ -998,6 +1380,10 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         val exactHeldWeek: Int,
         val heldInboxCount: Int,
         val remainingFocus: Int,
+        val entitlement: EntitlementSnapshot,
+        val dailyStats: List<DailyStat>,
+        val analyticsSummary: AnalyticsSummary,
+        val engineStats: EnginePrecisionStats,
     )
 
     private data class Quint<A, B, C, D, E>(

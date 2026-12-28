@@ -12,10 +12,15 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.CapPreset
 import com.example.data.HyperOsProfile
 import com.example.data.LimitWindow
+import com.example.data.PlanTier
+import com.example.data.TelemetryPollInterval
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val Context.notiCapDataStore: DataStore<Preferences> by preferencesDataStore(name = "noticap_prefs")
 
@@ -36,11 +41,31 @@ data class StoredPreferences(
     val floatingOffDone: Boolean = false,
     val activePreset: CapPreset? = null,
     val repeatBreakthroughEnabled: Boolean = true,
-    val calmModeEnabled: Boolean = true,
-    val autoPurgeDays: Int = 0,
-    val autoLearningEnabled: Boolean = false,
-    val learningPeriodDays: Int = 7,
-)
+    val calmModeEnabled: Boolean = false,
+    val autoPurgeDays: Int = 30,
+    val smartDigestEnabled: Boolean = true,
+    val telemetryPollInterval: TelemetryPollInterval = TelemetryPollInterval.BALANCED,
+    // NotiCap Next Plans, Free Limits & Rewarded Ad Quota (Dev Monthly active by default)
+    val planTier: PlanTier = PlanTier.MONTHLY_PRO,
+    val isDevMonthlyApplied: Boolean = true,
+    val planExpiresAtMs: Long = 0L,
+    val usageDateKey: String = todayKey(),
+    val cappingActiveElapsedMs: Long = 0L,
+    val bonusCappingMs: Long = 0L,
+    val bonusAppSlots: Int = 0,
+    val metricsPeekUntilMs: Long = 0L,
+    val rewardedAdsWatchedToday: Int = 0,
+    // Enhanced Engine Precision Stats
+    val duplicatesSuppressedToday: Int = 0,
+    val burstsCoalescedToday: Int = 0,
+    val otpFailOpensToday: Int = 0,
+    val lastProbeLatencyMs: Long = -1L,
+) {
+    companion object {
+        fun todayKey(nowMs: Long = System.currentTimeMillis()): String =
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
+    }
+}
 
 class NotiCapPreferences(private val context: Context) {
 
@@ -63,9 +88,29 @@ class NotiCapPreferences(private val context: Context) {
         val REPEAT_BREAKTHROUGH_ENABLED = booleanPreferencesKey("repeat_breakthrough_enabled")
         val CALM_MODE_ENABLED = booleanPreferencesKey("calm_mode_enabled")
         val AUTO_PURGE_DAYS = intPreferencesKey("auto_purge_days")
+        val SMART_DIGEST_ENABLED = booleanPreferencesKey("smart_digest_enabled")
+        val TELEMETRY_POLL_SEC = intPreferencesKey("telemetry_poll_sec")
+        // Plans & Rewards
+        val PLAN_TIER = stringPreferencesKey("plan_tier")
+        val IS_DEV_MONTHLY = booleanPreferencesKey("is_dev_monthly")
+        val PLAN_EXPIRES_MS = longPreferencesKey("plan_expires_ms")
+        val USAGE_DATE_KEY = stringPreferencesKey("usage_date_key")
+        val CAPPING_ELAPSED_MS = longPreferencesKey("capping_elapsed_ms")
+        val BONUS_CAPPING_MS = longPreferencesKey("bonus_capping_ms")
+        val BONUS_APP_SLOTS = intPreferencesKey("bonus_app_slots")
+        val METRICS_PEEK_UNTIL_MS = longPreferencesKey("metrics_peek_until_ms")
+        val REWARDED_ADS_TODAY = intPreferencesKey("rewarded_ads_today")
+        // Precision Engine Counters
+        val DUP_SUPPRESSED_TODAY = intPreferencesKey("dup_suppressed_today")
+        val BURSTS_COALESCED_TODAY = intPreferencesKey("bursts_coalesced_today")
+        val OTP_FAILOPENS_TODAY = intPreferencesKey("otp_failopens_today")
+        val LAST_PROBE_LATENCY_MS = longPreferencesKey("last_probe_latency_ms")
     }
 
     val prefsFlow: Flow<StoredPreferences> = context.notiCapDataStore.data.map { p ->
+        val savedDate = p[Keys.USAGE_DATE_KEY] ?: StoredPreferences.todayKey()
+        val isSameDay = savedDate == StoredPreferences.todayKey()
+        val pollSec = p[Keys.TELEMETRY_POLL_SEC] ?: TelemetryPollInterval.BALANCED.seconds
         StoredPreferences(
             onboardingDone = p[Keys.ONBOARDING_DONE] ?: false,
             onboardingStep = p[Keys.ONBOARDING_STEP] ?: 0,
@@ -91,8 +136,26 @@ class NotiCapPreferences(private val context: Context) {
                 CapPreset.entries.firstOrNull { it.name == name }
             },
             repeatBreakthroughEnabled = p[Keys.REPEAT_BREAKTHROUGH_ENABLED] ?: true,
-            calmModeEnabled = p[Keys.CALM_MODE_ENABLED] ?: true,
-            autoPurgeDays = p[Keys.AUTO_PURGE_DAYS] ?: 0,
+            calmModeEnabled = p[Keys.CALM_MODE_ENABLED] ?: false,
+            autoPurgeDays = p[Keys.AUTO_PURGE_DAYS] ?: 30,
+            smartDigestEnabled = p[Keys.SMART_DIGEST_ENABLED] ?: true,
+            telemetryPollInterval = TelemetryPollInterval.entries.firstOrNull { it.seconds == pollSec }
+                ?: TelemetryPollInterval.BALANCED,
+            planTier = p[Keys.PLAN_TIER]?.let { name ->
+                PlanTier.entries.firstOrNull { it.name == name }
+            } ?: PlanTier.MONTHLY_PRO,
+            isDevMonthlyApplied = p[Keys.IS_DEV_MONTHLY] ?: true,
+            planExpiresAtMs = p[Keys.PLAN_EXPIRES_MS] ?: 0L,
+            usageDateKey = if (isSameDay) savedDate else StoredPreferences.todayKey(),
+            cappingActiveElapsedMs = if (isSameDay) (p[Keys.CAPPING_ELAPSED_MS] ?: 0L) else 0L,
+            bonusCappingMs = if (isSameDay) (p[Keys.BONUS_CAPPING_MS] ?: 0L) else 0L,
+            bonusAppSlots = if (isSameDay) (p[Keys.BONUS_APP_SLOTS] ?: 0) else 0,
+            metricsPeekUntilMs = p[Keys.METRICS_PEEK_UNTIL_MS] ?: 0L,
+            rewardedAdsWatchedToday = if (isSameDay) (p[Keys.REWARDED_ADS_TODAY] ?: 0) else 0,
+            duplicatesSuppressedToday = if (isSameDay) (p[Keys.DUP_SUPPRESSED_TODAY] ?: 0) else 0,
+            burstsCoalescedToday = if (isSameDay) (p[Keys.BURSTS_COALESCED_TODAY] ?: 0) else 0,
+            otpFailOpensToday = if (isSameDay) (p[Keys.OTP_FAILOPENS_TODAY] ?: 0) else 0,
+            lastProbeLatencyMs = p[Keys.LAST_PROBE_LATENCY_MS] ?: -1L,
         )
     }
 
@@ -129,5 +192,50 @@ class NotiCapPreferences(private val context: Context) {
         fun setRepeatBreakthroughEnabled(enabled: Boolean) { prefs[Keys.REPEAT_BREAKTHROUGH_ENABLED] = enabled }
         fun setCalmModeEnabled(enabled: Boolean) { prefs[Keys.CALM_MODE_ENABLED] = enabled }
         fun setAutoPurgeDays(days: Int) { prefs[Keys.AUTO_PURGE_DAYS] = days.coerceIn(0, 90) }
+        fun setSmartDigestEnabled(enabled: Boolean) { prefs[Keys.SMART_DIGEST_ENABLED] = enabled }
+        fun setTelemetryPollInterval(interval: TelemetryPollInterval) { prefs[Keys.TELEMETRY_POLL_SEC] = interval.seconds }
+        fun setPlan(tier: PlanTier, isDevMonthly: Boolean, expiresAtMs: Long) {
+            prefs[Keys.PLAN_TIER] = tier.name
+            prefs[Keys.IS_DEV_MONTHLY] = isDevMonthly
+            prefs[Keys.PLAN_EXPIRES_MS] = expiresAtMs
+        }
+        fun setCappingElapsed(dateKey: String, elapsedMs: Long) {
+            prefs[Keys.USAGE_DATE_KEY] = dateKey
+            prefs[Keys.CAPPING_ELAPSED_MS] = elapsedMs.coerceAtLeast(0L)
+        }
+        fun setBonusCappingMs(dateKey: String, bonusMs: Long) {
+            prefs[Keys.USAGE_DATE_KEY] = dateKey
+            prefs[Keys.BONUS_CAPPING_MS] = bonusMs.coerceAtLeast(0L)
+        }
+        fun setBonusAppSlots(dateKey: String, slots: Int) {
+            prefs[Keys.USAGE_DATE_KEY] = dateKey
+            prefs[Keys.BONUS_APP_SLOTS] = slots.coerceAtLeast(0)
+        }
+        fun setMetricsPeekUntilMs(untilMs: Long) {
+            prefs[Keys.METRICS_PEEK_UNTIL_MS] = untilMs.coerceAtLeast(0L)
+        }
+        fun setRewardedAdsWatchedToday(dateKey: String, count: Int) {
+            prefs[Keys.USAGE_DATE_KEY] = dateKey
+            prefs[Keys.REWARDED_ADS_TODAY] = count.coerceIn(0, 3)
+        }
+        fun resetDailyLimits(dateKey: String) {
+            prefs[Keys.USAGE_DATE_KEY] = dateKey
+            prefs[Keys.CAPPING_ELAPSED_MS] = 0L
+            prefs[Keys.BONUS_CAPPING_MS] = 0L
+            prefs[Keys.BONUS_APP_SLOTS] = 0
+            prefs[Keys.REWARDED_ADS_TODAY] = 0
+            prefs[Keys.DUP_SUPPRESSED_TODAY] = 0
+            prefs[Keys.BURSTS_COALESCED_TODAY] = 0
+            prefs[Keys.OTP_FAILOPENS_TODAY] = 0
+        }
+        fun setEngineCounters(dateKey: String, dup: Int, bursts: Int, otp: Int) {
+            prefs[Keys.USAGE_DATE_KEY] = dateKey
+            prefs[Keys.DUP_SUPPRESSED_TODAY] = dup.coerceAtLeast(0)
+            prefs[Keys.BURSTS_COALESCED_TODAY] = bursts.coerceAtLeast(0)
+            prefs[Keys.OTP_FAILOPENS_TODAY] = otp.coerceAtLeast(0)
+        }
+        fun setLastProbeLatencyMs(latencyMs: Long) {
+            prefs[Keys.LAST_PROBE_LATENCY_MS] = latencyMs
+        }
     }
 }

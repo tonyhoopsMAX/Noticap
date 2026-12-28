@@ -57,13 +57,17 @@ class NotiCapRepository(private val context: Context) {
     private val otpRegex = Regex("\\b\\d{4,8}\\b")
     private val bankOtpKeywords = listOf(
         "otp", "one-time", "one time", "verification code", "verification", "security code",
-        "passcode", "login code", "signin code", "confirm code", "pin is",
+        "passcode", "login code", "signin code", "sign-in code", "confirm code", "pin is",
         "debited", "credited", "transaction", "bank alert", "2fa", "auth code",
+        "wire transfer", "card ending", "withdrawal", "payment received", "fraud alert",
+        "delivery pin", "doorstep", "arriving now", "has arrived", "flight gate", "boarding",
+        "emergency", "amber alert", "prescription ready",
     )
     private val authenticatorKeywords = listOf(
         "authenticator", "authy", "duo", "okta", "bitwarden", "1password",
         "lastpass", "keepass", "ente.auth", "aegis", "totp",
     )
+    private val lastBurstKeyAtMs = mutableMapOf<String, Long>()
 
     private val palettePool = listOf(
         0xFF1E9E56L, 0xFFD63E7AL, 0xFFD93025L, 0xFFC53929L,
@@ -129,8 +133,9 @@ class NotiCapRepository(private val context: Context) {
             dao.autoPurgeUnpinnedHeldOlderThan(purgeCutoff)
         }
 
-        // Prune non-inbox history older than 30 days
-        dao.pruneOldEvents(now - 30L * 24L * 60L * 60L * 1000L)
+        // Retain non-inbox history according to tier (up to 90 days on Annual Pro)
+        val retentionDays = prefs.planTier.maxRetentionDays.coerceAtLeast(30)
+        dao.pruneOldEvents(now - retentionDays.toLong() * 24L * 60L * 60L * 1000L)
     }
 
     suspend fun evaluateIncomingNotification(
@@ -177,6 +182,34 @@ class NotiCapRepository(private val context: Context) {
                 !sender.equals("Notification", ignoreCase = true) &&
                 dao.countRecentEventsForSender(packageName, sender, timestampMs - 10L * 60_000L) >= 2
 
+            val isDailyLimitExhausted = !prefs.planTier.hasNonstopCapping &&
+                prefs.cappingActiveElapsedMs >= (prefs.planTier.dailyCappingLimitMs + prefs.bonusCappingMs)
+            val isOtpOrRedacted = isSensitiveRedacted ||
+                (otpRegex.containsMatchIn(combinedText) && bankOtpKeywords.any { combinedText.contains(it) }) ||
+                (isDefaultSmsApp && (
+                    otpRegex.containsMatchIn(combinedText) ||
+                        bankOtpKeywords.any { combinedText.contains(it) } ||
+                        preview.isBlank() ||
+                        preview == "New alert"
+                    ))
+            if (isOtpOrRedacted) {
+                val todayKey = StoredPreferences.todayKey(timestampMs)
+                preferences.update { ed ->
+                    ed.setEngineCounters(
+                        dateKey = todayKey,
+                        dup = prefs.duplicatesSuppressedToday,
+                        bursts = prefs.burstsCoalescedToday,
+                        otp = prefs.otpFailOpensToday + 1,
+                    )
+                }
+            }
+
+            // Enhanced capping core: 3-second sender/channel burst coalescer
+            val burstKey = "$packageName|${normalizedChannel.ifBlank { sender }}".lowercase(Locale.US)
+            val prevBurstTs = lastBurstKeyAtMs[burstKey]
+            val isBurstStorm = prevBurstTs != null && (timestampMs - prevBurstTs) in 1L..3_000L
+            lastBurstKeyAtMs[burstKey] = timestampMs
+
             val vipList = splitCsv(rule.vipContactsCsv)
             val keywordList = splitCsv(rule.priorityKeywordsCsv)
             val exceptionReason: String? = when {
@@ -199,6 +232,7 @@ class NotiCapRepository(private val context: Context) {
                     (combinedText.contains("incoming call") || combinedText.contains("missed call")) -> "Incoming call"
                 repeatBreakthroughApplies -> "Repeat breakthrough (3+ in 10m)"
                 !prefs.masterEnabled -> "NotiCap paused"
+                isDailyLimitExhausted -> "Free 5h daily capping limit reached"
                 else -> null
             }
 
@@ -262,12 +296,29 @@ class NotiCapRepository(private val context: Context) {
                 }
             }
 
+            val effectiveOverflow = if (overflow == OverflowAction.BUNDLE && !prefs.smartDigestEnabled) {
+                OverflowAction.HOLD
+            } else {
+                overflow
+            }
             val verdict = when {
                 exceptionReason != null -> if (inFocus || !withinCap || inQuiet) FilterVerdict.EXCEPTION else FilterVerdict.ALLOW
-                inFocus -> verdictForOverflow(overflow)
-                inQuiet -> verdictForOverflow(overflow)
+                inFocus -> verdictForOverflow(effectiveOverflow)
+                inQuiet -> verdictForOverflow(effectiveOverflow)
                 withinCap -> FilterVerdict.ALLOW
-                else -> verdictForOverflow(overflow)
+                isBurstStorm && effectiveOverflow == OverflowAction.HOLD -> FilterVerdict.HOLD
+                else -> verdictForOverflow(effectiveOverflow)
+            }
+            if (isBurstStorm && verdict != FilterVerdict.ALLOW && verdict != FilterVerdict.EXCEPTION) {
+                val todayKey = StoredPreferences.todayKey(timestampMs)
+                preferences.update { ed ->
+                    ed.setEngineCounters(
+                        dateKey = todayKey,
+                        dup = prefs.duplicatesSuppressedToday,
+                        bursts = prefs.burstsCoalescedToday + 1,
+                        otp = prefs.otpFailOpensToday,
+                    )
+                }
             }
 
             when (verdict) {
@@ -546,8 +597,8 @@ class NotiCapRepository(private val context: Context) {
                     peakHourBucket = currentHourBucketLabel(),
                     updatedAtMs = System.currentTimeMillis(),
                 ),
-                prefs.autoLearningEnabled,
-                prefs.learningPeriodDays,
+                autoLearningEnabled = true,
+                learningPeriodDays = 7,
             )
             dao.updateRule(updated)
         }
@@ -606,6 +657,24 @@ class NotiCapRepository(private val context: Context) {
                         AppCategory.GAME -> Triple(AppMode.MANUAL, 0, LimitWindow.DAY)
                         AppCategory.BANKING -> Triple(AppMode.UNLIMITED, 20, LimitWindow.DAY)
                     }
+                    CapPreset.WEEKEND -> when (category) {
+                        AppCategory.MESSAGING -> Triple(AppMode.MANUAL, 12, LimitWindow.DAY)
+                        AppCategory.EMAIL -> Triple(AppMode.MANUAL, 2, LimitWindow.DAY)
+                        AppCategory.SOCIAL -> Triple(AppMode.MANUAL, 4, LimitWindow.DAY)
+                        AppCategory.VIDEO -> Triple(AppMode.MANUAL, 5, LimitWindow.DAY)
+                        AppCategory.SHOPPING -> Triple(AppMode.MANUAL, 2, LimitWindow.DAY)
+                        AppCategory.GAME -> Triple(AppMode.MANUAL, 3, LimitWindow.DAY)
+                        AppCategory.BANKING -> Triple(AppMode.UNLIMITED, 20, LimitWindow.DAY)
+                    }
+                    CapPreset.TRAVEL -> when (category) {
+                        AppCategory.MESSAGING -> Triple(AppMode.MANUAL, 15, LimitWindow.DAY)
+                        AppCategory.EMAIL -> Triple(AppMode.MANUAL, 10, LimitWindow.DAY)
+                        AppCategory.SOCIAL -> Triple(AppMode.MANUAL, 1, LimitWindow.DAY)
+                        AppCategory.VIDEO -> Triple(AppMode.MANUAL, 2, LimitWindow.DAY)
+                        AppCategory.SHOPPING -> Triple(AppMode.MANUAL, 3, LimitWindow.DAY)
+                        AppCategory.GAME -> Triple(AppMode.MANUAL, 1, LimitWindow.DAY)
+                        AppCategory.BANKING -> Triple(AppMode.UNLIMITED, 20, LimitWindow.DAY)
+                    }
                 }
                 rule.copy(
                     modeName = mode.name,
@@ -620,6 +689,8 @@ class NotiCapRepository(private val context: Context) {
             CapPreset.WORK -> 3 to LimitWindow.DAY
             CapPreset.STUDENT -> 2 to LimitWindow.DAY
             CapPreset.MINIMAL -> 1 to LimitWindow.DAY
+            CapPreset.WEEKEND -> 4 to LimitWindow.DAY
+            CapPreset.TRAVEL -> 5 to LimitWindow.DAY
         }
         preferences.update {
             it.setActivePreset(preset)

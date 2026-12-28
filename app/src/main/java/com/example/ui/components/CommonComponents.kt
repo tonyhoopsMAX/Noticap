@@ -271,6 +271,7 @@ fun NotiCapBottomBar(
                     MainTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
                     MainTab.APPS -> if (selected) Icons.Rounded.Apps else Icons.Outlined.Apps
                     MainTab.HELD -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
+                    MainTab.METRICS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
                     MainTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
                 }
                 val badgeCount = if (tab == MainTab.HELD) heldCount else 0
@@ -305,6 +306,7 @@ fun NotiCapBottomBar(
                             MainTab.HOME -> strings.tabHome
                             MainTab.APPS -> strings.tabApps
                             MainTab.HELD -> strings.tabHeld
+                            MainTab.METRICS -> "Metrics"
                             MainTab.SETTINGS -> strings.tabSettings
                         }
                         Text(

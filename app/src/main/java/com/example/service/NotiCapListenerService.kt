@@ -63,6 +63,9 @@ class NotiCapListenerService : NotificationListenerService() {
             val latencyMs = (System.currentTimeMillis() - sentAt).coerceAtLeast(1L)
             runCatching { cancelNotification(sbn.key) }
             HealthCheckHelper.notifyProbeReceived(latencyMs)
+            scope.launch {
+                repository.preferences.update { it.setLastProbeLatencyMs(latencyMs) }
+            }
             return
         }
 
@@ -106,7 +109,20 @@ class NotiCapListenerService : NotificationListenerService() {
         val contentHash = "$sender|$channelTag|$rawText".hashCode()
         synchronized(lastPostedHashByKey) {
             val prev = lastPostedHashByKey[sbn.key]
-            if (prev == contentHash) return
+            if (prev == contentHash) {
+                scope.launch {
+                    val p = repository.preferences.getOnce()
+                    repository.preferences.update { ed ->
+                        ed.setEngineCounters(
+                            dateKey = p.usageDateKey,
+                            dup = p.duplicatesSuppressedToday + 1,
+                            bursts = p.burstsCoalescedToday,
+                            otp = p.otpFailOpensToday,
+                        )
+                    }
+                }
+                return
+            }
             lastPostedHashByKey[sbn.key] = contentHash
         }
 
@@ -255,7 +271,7 @@ class NotiCapListenerService : NotificationListenerService() {
         val notif = NotificationCompat.Builder(this, DeviceIntegration.DIGEST_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_noticap_stat)
             .setContentTitle("$appName · $count held alerts")
-            .setContentText("Tap to review quietly in NotiCap Lite")
+            .setContentText("Tap to review quietly in NotiCap Next")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
             .setAutoCancel(true)

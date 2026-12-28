@@ -105,7 +105,7 @@ fun OnboardingScreen(
                         )
                     }
                     Text(
-                        text = "NotiCap Lite",
+                        text = "NotiCap Next",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -317,7 +317,7 @@ private fun PermissionStep(
         color = MaterialTheme.colorScheme.onSurface,
     )
     Text(
-        text = "This is the only permission NotiCap Lite needs to apply your daily app caps and store extra alerts privately on your phone.",
+        text = "This is the only permission NotiCap Next needs to apply your daily app caps and store extra alerts privately on your phone.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -380,7 +380,7 @@ private fun BatteryGuideStep(
     onOpenGuide: () -> Unit,
 ) {
     Text(
-        text = "Keep NotiCap Lite running",
+        text = "Keep NotiCap Next running",
         style = MaterialTheme.typography.headlineLarge,
         color = MaterialTheme.colorScheme.onSurface,
     )

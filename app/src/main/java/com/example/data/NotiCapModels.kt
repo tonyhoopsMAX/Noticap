@@ -8,6 +8,7 @@ enum class MainTab(val label: String) {
     HOME("Home"),
     APPS("Apps"),
     HELD("Held"),
+    METRICS("Metrics"),
     SETTINGS("Settings"),
 }
 
@@ -86,6 +87,16 @@ enum class CapPreset(
         label = "Minimal",
         tagline = "Ultra-calm · 1/day for noisy apps",
         summary = "Messaging & Email 3/day · Social, Video & Shopping 1/day · Games 1/wk · Banking Unlimited",
+    ),
+    WEEKEND(
+        label = "Weekend",
+        tagline = "Chats relaxed · Work email quiet",
+        summary = "Messaging 12/day · Email 2/day · Social 4/day · Video 5/day · Shopping 2/day · Banking Unlimited",
+    ),
+    TRAVEL(
+        label = "Travel",
+        tagline = "Urgent alerts & banking prioritized",
+        summary = "Messaging 15/day · Email 10/day · Social & Games 1/day · Shopping 3/day · Banking Unlimited",
     ),
 }
 
@@ -241,8 +252,8 @@ enum class HyperOsProfile(
     val supportsAutostartSetting: Boolean = true,
     val supportsFloatingWindowStep: Boolean = true,
     val autostartTitle: String = "Enable background autostart",
-    val autostartSubtitle: String = "Allows NotiCap Lite to resume automatically after reboot",
-    val batterySubtitle: String = "Prevents Android from putting NotiCap Lite to sleep",
+    val autostartSubtitle: String = "Allows NotiCap Next to resume automatically after reboot",
+    val batterySubtitle: String = "Prevents Android from putting NotiCap Next to sleep",
     val note: String? = null,
 ) {
     UNIVERSAL(
@@ -251,7 +262,7 @@ enum class HyperOsProfile(
         supportsRecentsLock = false,
         supportsAutostartSetting = false,
         supportsFloatingWindowStep = false,
-        batterySubtitle = "Set Battery usage to Unrestricted so NotiCap Lite stays active",
+        batterySubtitle = "Set Battery usage to Unrestricted so NotiCap Next stays active",
         note = "Stock Android doesn't need vendor autostart or Recents lock. Just allow unrestricted battery & turn off Pause unused activity.",
     ),
     SAMSUNG(
@@ -260,8 +271,8 @@ enum class HyperOsProfile(
         supportsRecentsLock = true,
         supportsAutostartSetting = false,
         supportsFloatingWindowStep = true,
-        batterySubtitle = "Set to Unrestricted and exclude NotiCap Lite from Sleeping apps",
-        note = "On Galaxy phones, add NotiCap Lite to Never sleeping apps under Battery settings.",
+        batterySubtitle = "Set to Unrestricted and exclude NotiCap Next from Sleeping apps",
+        note = "On Galaxy phones, add NotiCap Next to Never sleeping apps under Battery settings.",
     ),
     ONEPLUS_OPPO(
         label = "OnePlus / Oppo / Realme",
@@ -270,7 +281,7 @@ enum class HyperOsProfile(
         supportsAutostartSetting = true,
         supportsFloatingWindowStep = true,
         autostartTitle = "Allow Auto-launch",
-        autostartSubtitle = "Allows NotiCap Lite to stay active after closing apps",
+        autostartSubtitle = "Allows NotiCap Next to stay active after closing apps",
         batterySubtitle = "Allow background activity and disable battery optimization",
     ),
     VIVO_HONOR(
@@ -290,7 +301,7 @@ enum class HyperOsProfile(
         supportsAutostartSetting = true,
         supportsFloatingWindowStep = true,
         autostartTitle = "Enable Autostart",
-        autostartSubtitle = "Allows NotiCap Lite to resume after a phone reboot",
+        autostartSubtitle = "Allows NotiCap Next to resume after a phone reboot",
         batterySubtitle = "Set Battery Saver to No restrictions",
     ),
     BUDGET_GLOBAL(
@@ -300,7 +311,7 @@ enum class HyperOsProfile(
         supportsAutostartSetting = true,
         supportsFloatingWindowStep = false,
         autostartTitle = "Enable Autostart",
-        autostartSubtitle = "Allows NotiCap Lite to resume after a phone reboot",
+        autostartSubtitle = "Allows NotiCap Next to resume after a phone reboot",
         batterySubtitle = "Set Battery Saver to No restrictions",
         note = "Split screen, Recents lock, and Floating windows are often stripped on global/budget HyperOS phones and are skipped automatically.",
     ),
@@ -376,13 +387,24 @@ data class NotiCapUiState(
     val healthCheckReport: HealthCheckReport = HealthCheckReport(),
     val isTestingListener: Boolean = false,
     val repeatBreakthroughEnabled: Boolean = true,
-    val calmModeEnabled: Boolean = true,
-    val autoPurgeDays: Int = 0,
+    val calmModeEnabled: Boolean = false,
+    val autoPurgeDays: Int = 30,
+    val smartDigestEnabled: Boolean = true,
+    val telemetryPollInterval: TelemetryPollInterval = TelemetryPollInterval.BALANCED,
+    val entitlement: EntitlementSnapshot = EntitlementSnapshot(),
+    val hardwareTelemetry: HardwareTelemetrySnapshot = HardwareTelemetrySnapshot(),
+    val dailyStats: List<DailyStat> = emptyList(),
+    val analyticsSummary: AnalyticsSummary = AnalyticsSummary(),
+    val engineStats: EnginePrecisionStats = EnginePrecisionStats(),
+    val showPlansSheet: Boolean = false,
+    val pendingAdReward: RewardedAdReward? = null,
+    val slotLimitBlockedAppName: String? = null,
     val isReady: Boolean = false,
 ) {
     val totalAllowedToday: Int get() = maxOf(exactAllowedToday, apps.sumOf { it.allowedToday })
     val totalHeldToday: Int get() = maxOf(heldInboxCount, heldNotifications.size)
     val totalHeldRecordedToday: Int get() = maxOf(exactHeldToday, apps.sumOf { it.heldToday })
+    val cappedAppsCount: Int get() = apps.count { it.mode != AppMode.UNLIMITED && !it.alwaysAllowAll }
     val isFocusActive: Boolean get() = focusSecondsRemaining > 0
     val hasMissingRequiredPermission: Boolean
         get() = !listenerPermissionGranted

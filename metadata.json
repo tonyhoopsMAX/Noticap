@@ -1,6 +1,6 @@
 {
-  "name": "NotiCap Lite",
-  "description": "A lightweight, 100% offline notification cap utility for Android 7.0+ that keeps essential apps breaking through and holds extra alerts privately on device.",
+  "name": "NotiCap Next",
+  "description": "Precision notification capping with real hardware, battery, and SoC telemetry, enhanced filtering accuracy, Daily/Monthly/Annual plans, and flexible 3x/day rewarded skip options.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

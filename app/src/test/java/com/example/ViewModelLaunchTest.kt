@@ -6,13 +6,18 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppMode
 import com.example.data.CapPreset
+import com.example.data.EntitlementSnapshot
 import com.example.data.LimitWindow
+import com.example.data.MainTab
+import com.example.data.NextPlanConstants
+import com.example.data.PlanTier
 import com.example.data.db.FilterVerdict
 import com.example.data.db.NotiCapRepository
-import com.example.data.MainTab
+import com.example.util.HardwareTelemetrySampler
 import com.example.viewmodel.NotiCapViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,14 +29,94 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class ViewModelLaunchTest {
     @Test
-    fun `instantiate NotiCapViewModel and verify NotiCap Lite defaults`() {
+    fun `instantiate NotiCapViewModel and verify NotiCap Next defaults`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val factory = ViewModelProvider.AndroidViewModelFactory.getInstance(app)
         val vm = factory.create(NotiCapViewModel::class.java)
-        assertEquals(4, MainTab.entries.size)
+        assertEquals(5, MainTab.entries.size)
+        assertTrue(MainTab.entries.contains(MainTab.METRICS))
         assertEquals(MainTab.HOME, vm.uiState.value.currentTab)
-        assertTrue("Reduced motion should default ON in Lite", vm.uiState.value.calmModeEnabled)
+        assertEquals(PlanTier.MONTHLY_PRO, vm.uiState.value.entitlement.tier)
+        assertTrue("Dev Monthly Pro should be applied by default", vm.uiState.value.entitlement.isDevMonthlyApplied)
+        assertFalse("Full animations should default ON in NotiCap Next", vm.uiState.value.calmModeEnabled)
         assertTrue("Master filtering should default ON", vm.uiState.value.masterEnabled)
+    }
+
+    @Test
+    fun `free entitlement enforces 10 apps, 5h limit, and 3 daily rewarded ads`() {
+        val base = EntitlementSnapshot(
+            tier = PlanTier.FREE,
+            isDevMonthlyApplied = false,
+            activeElapsedMs = 0L,
+            bonusCappingMs = 0L,
+            bonusAppSlots = 0,
+            rewardedAdsWatchedToday = 0,
+        )
+        assertEquals(10, base.effectiveMaxApps)
+        assertEquals(NextPlanConstants.FREE_BASE_CAPPING_MS, base.effectiveDailyCappingLimitMs)
+        assertEquals(3, base.adsRemainingToday)
+        assertFalse(base.isDailyLimitExhausted)
+        assertFalse(base.canViewDeepMetrics)
+
+        val exhausted = base.copy(activeElapsedMs = NextPlanConstants.FREE_BASE_CAPPING_MS)
+        assertTrue(exhausted.isDailyLimitExhausted)
+
+        val rewarded = exhausted.copy(
+            bonusCappingMs = NextPlanConstants.AD_BONUS_CAPPING_MS,
+            bonusAppSlots = NextPlanConstants.AD_BONUS_APP_SLOTS,
+            metricsPeekUntilMs = System.currentTimeMillis() + NextPlanConstants.AD_METRICS_PEEK_MS,
+            rewardedAdsWatchedToday = 3,
+        )
+        assertFalse(rewarded.isDailyLimitExhausted)
+        assertEquals(15, rewarded.effectiveMaxApps)
+        assertEquals(0, rewarded.adsRemainingToday)
+        assertFalse(rewarded.canWatchRewardedAd)
+        assertTrue(rewarded.canViewDeepMetrics)
+    }
+
+    @Test
+    fun `hardware telemetry sampler returns valid snapshot without crashing`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val snapshot = HardwareTelemetrySampler.sample(app)
+        assertTrue(snapshot.sampledAtMs > 0L)
+        assertTrue(snapshot.cpuCoreCount >= 1)
+        assertTrue(snapshot.sdkInt > 0)
+        assertNotNull(snapshot.socModel)
+    }
+
+    @Test
+    fun `free daily 5h limit exhaustion fails open instead of holding alerts`() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val repo = NotiCapRepository(app)
+
+        val todayKey = com.example.data.db.StoredPreferences.todayKey()
+        try {
+            repo.preferences.update {
+                it.setPlan(PlanTier.FREE, isDevMonthly = false, expiresAtMs = 0L)
+                it.setCappingElapsed(todayKey, NextPlanConstants.FREE_BASE_CAPPING_MS)
+                it.setBonusCappingMs(todayKey, 0L)
+            }
+
+            val pkg = "com.example.noisyapp"
+            val rule = repo.ensureRuleExists(pkg, 0, LimitWindow.DAY)
+            repo.dao.upsertRule(rule.copy(limitCount = 0, modeName = AppMode.MANUAL.name))
+
+            val decision = repo.evaluateIncomingNotification(
+                sbnKey = "sbn_free_exhausted_1",
+                packageName = pkg,
+                sender = "Promo",
+                preview = "50% off sale today",
+                category = null,
+            )
+            assertEquals(FilterVerdict.EXCEPTION, decision.verdict)
+            assertEquals("Free 5h daily capping limit reached", decision.exceptionReason)
+        } finally {
+            // Restore Dev Monthly Pro for subsequent tests
+            repo.preferences.update {
+                it.setPlan(PlanTier.MONTHLY_PRO, isDevMonthly = true, expiresAtMs = 0L)
+                it.setCappingElapsed(todayKey, 0L)
+            }
+        }
     }
 
     @Test
@@ -50,7 +135,11 @@ class ViewModelLaunchTest {
         assertEquals(AppMode.UNLIMITED.name, updatedBank.modeName)
         assertTrue(updatedBank.alwaysAllowAll)
 
-        // Force zero cap on Messages and verify both redacted Android 15+ OTP and default SMS OTP pass
+        // Verify new Weekend & Travel presets also run cleanly
+        repo.applyCapPreset(CapPreset.WEEKEND)
+        repo.applyCapPreset(CapPreset.TRAVEL)
+
+        // Force zero cap on Messages and verify redacted Android 15+ OTP, SMS OTP, and debit alert pass
         repo.dao.upsertRule(smsRule.copy(limitCount = 0, modeName = AppMode.MANUAL.name))
         val redactedDecision = repo.evaluateIncomingNotification(
             sbnKey = "sbn_redacted_1",
@@ -73,6 +162,17 @@ class ViewModelLaunchTest {
             isDefaultSmsApp = true,
         )
         assertEquals(FilterVerdict.EXCEPTION, smsOtpDecision.verdict)
+
+        val passkeyDecision = repo.evaluateIncomingNotification(
+            sbnKey = "sbn_passkey_3",
+            packageName = "com.google.android.apps.messaging",
+            sender = "Security",
+            preview = "2FA passkey sign-in request approved",
+            category = Notification.CATEGORY_MESSAGE,
+            isSensitiveRedacted = false,
+            isDefaultSmsApp = true,
+        )
+        assertEquals(FilterVerdict.EXCEPTION, passkeyDecision.verdict)
     }
 
     @Test

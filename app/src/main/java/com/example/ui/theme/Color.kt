@@ -4,17 +4,15 @@ import androidx.compose.ui.graphics.Color
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
-    LIGHT("Light"),
-    DARK("Dark"),
+    DARK("Obsidian"),
     AMOLED("AMOLED"),
+    LIGHT("Light"),
 }
 
 enum class AccentPalette(val label: String, val swatch: Color) {
-    OCEAN("Calm Teal", Color(0xFF0E6B56)),
-    FOREST("Forest", Color(0xFF1F7A5A)),
-    SUNSET("Sunset", Color(0xFFC85A32)),
-    LAVENDER("Lavender", Color(0xFF6750A4)),
-    HOLIDAY("Holiday", Color(0xFFC93B52)),
+    TEAL("Precision Teal", Color(0xFF2DD4BF)),
+    AMBER("Signal Amber", Color(0xFFF59E0B)),
+    OCEAN("Calm Teal", Color(0xFF0F766E)),
 }
 
 data class SemanticColors(
@@ -30,63 +28,82 @@ data class SemanticColors(
     val exception: Color,
     val exceptionContainer: Color,
     val onExceptionContainer: Color,
+    val proAmber: Color,
+    val proAmberContainer: Color,
+    val onProAmberContainer: Color,
 )
 
-// Calm Control Light theme — crisp off-white canvas, pure white surfaces, accessible teal ink
-val LightBackground = Color(0xFFF5F8F7)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFE5EFEC)
-val LightOutline = Color(0xFFB7CBC4)
-val LightOutlineVariant = Color(0xFFCEDAD5)
-val LightOnSurface = Color(0xFF0E221D)
-val LightOnSurfaceVariant = Color(0xFF455C55)
+// NotiCap Next — Obsidian Precision (Dark)
+val DarkBackground = Color(0xFF080A0C)
+val DarkSurface = Color(0xFF111519)
+val DarkSurfaceVariant = Color(0xFF181E24)
+val DarkSurfaceHighest = Color(0xFF202830)
+val DarkOutline = Color(0xFF263038)
+val DarkOutlineVariant = Color(0xFF1C242B)
+val DarkOnSurface = Color(0xFFF1F5F9)
+val DarkOnSurfaceVariant = Color(0xFF94A3B8)
+val DarkTertiaryText = Color(0xFF64748B)
 
-// Calm Control Dark theme — deep teal surfaces, quiet precision, mint accent
-val DarkBackground = Color(0xFF071512)
-val DarkSurface = Color(0xFF0E211D)
-val DarkSurfaceVariant = Color(0xFF142A25)
-val DarkOutline = Color(0xFF2A403A)
-val DarkOutlineVariant = Color(0xFF213630)
-val DarkOnSurface = Color(0xFFF2F6F4)
-val DarkOnSurfaceVariant = Color(0xFFA7B8B2)
-
-// Calm Control AMOLED theme — true black canvas with deep teal surfaces
+// NotiCap Next — AMOLED True Black
 val AmoledBackground = Color(0xFF000000)
-val AmoledSurface = Color(0xFF091311)
-val AmoledSurfaceVariant = Color(0xFF101D1A)
-val AmoledOutline = Color(0xFF233530)
-val AmoledOutlineVariant = Color(0xFF1A2925)
+val AmoledSurface = Color(0xFF090C0F)
+val AmoledSurfaceVariant = Color(0xFF11161B)
+val AmoledOutline = Color(0xFF202930)
+val AmoledOutlineVariant = Color(0xFF161D22)
 
-// Calm Control Core Accent Tokens
-val CalmMintDark = Color(0xFF79D9C0)
-val CalmOnMintDark = Color(0xFF06241D)
-val CalmMintContainerDark = Color(0xFF153830)
-val CalmOnMintContainerDark = Color(0xFFC5F2E6)
+// NotiCap Next — Crisp Cool Light
+val LightBackground = Color(0xFFF4F7F8)
+val LightSurface = Color(0xFFFFFFFF)
+val LightSurfaceVariant = Color(0xFFE7EEF0)
+val LightSurfaceHighest = Color(0xFFDAE4E8)
+val LightOutline = Color(0xFFBAC8CE)
+val LightOutlineVariant = Color(0xFFD5E0E4)
+val LightOnSurface = Color(0xFF0C1418)
+val LightOnSurfaceVariant = Color(0xFF475569)
 
-val CalmMintLight = Color(0xFF0E6B56)
-val CalmOnMintLight = Color(0xFFFFFFFF)
-val CalmMintContainerLight = Color(0xFFD6EFE8)
-val CalmOnMintContainerLight = Color(0xFF052E24)
+// Precision Teal Accent Tokens (active capping, healthy telemetry, primary actions)
+val NextTealDark = Color(0xFF2DD4BF)
+val NextOnTealDark = Color(0xFF042F2E)
+val NextTealContainerDark = Color(0xFF0F2D2C)
+val NextOnTealContainerDark = Color(0xFF99F6E4)
 
-val CalmWarningDark = Color(0xFFE2B45F)
-val CalmWarningContainerDark = Color(0xFF3A2D12)
-val CalmOnWarningContainerDark = Color(0xFFF6DFB0)
+val NextTealLight = Color(0xFF0F766E)
+val NextOnTealLight = Color(0xFFFFFFFF)
+val NextTealContainerLight = Color(0xFFCCFBF1)
+val NextOnTealContainerLight = Color(0xFF042F2E)
 
-val CalmWarningLight = Color(0xFF9A6400)
-val CalmWarningContainerLight = Color(0xFFFDF0CE)
-val CalmOnWarningContainerLight = Color(0xFF442A00)
+// Signal Amber Accent Tokens (Pro, Daily Pass, rewarded ad credits, warnings)
+val NextAmberDark = Color(0xFFF59E0B)
+val NextOnAmberDark = Color(0xFF291800)
+val NextAmberContainerDark = Color(0xFF2E2109)
+val NextOnAmberContainerDark = Color(0xFFFDE68A)
 
-val CalmErrorDark = Color(0xFFF28B82)
-val CalmOnErrorDark = Color(0xFF3E0A07)
-val CalmErrorContainerDark = Color(0xFF4A1D1B)
-val CalmOnErrorContainerDark = Color(0xFFFFDAD6)
+val NextAmberLight = Color(0xFFB45309)
+val NextOnAmberLight = Color(0xFFFFFFFF)
+val NextAmberContainerLight = Color(0xFFFEF3C7)
+val NextOnAmberContainerLight = Color(0xFF451A03)
 
-val CalmErrorLight = Color(0xFFBA2D25)
-val CalmOnErrorLight = Color(0xFFFFFFFF)
-val CalmErrorContainerLight = Color(0xFFFDE4E2)
-val CalmOnErrorContainerLight = Color(0xFF4D0D0A)
+// Critical Coral / Error Tokens (stopped listener, severe thermal, destructive)
+val NextErrorDark = Color(0xFFF87171)
+val NextOnErrorDark = Color(0xFF450A0A)
+val NextErrorContainerDark = Color(0xFF3F1416)
+val NextOnErrorContainerDark = Color(0xFFFECACA)
 
-// App brand tile colors (calm, legible fallback tints)
+val NextErrorLight = Color(0xFFB91C1C)
+val NextOnErrorLight = Color(0xFFFFFFFF)
+val NextErrorContainerLight = Color(0xFFFEE2E2)
+val NextOnErrorContainerLight = Color(0xFF450A0A)
+
+// Secondary Slate Blue (info / exceptions / neutral telemetry series)
+val NextInfoDark = Color(0xFF38BDF8)
+val NextInfoContainerDark = Color(0xFF0E2534)
+val NextOnInfoContainerDark = Color(0xFFBAE6FD)
+
+val NextInfoLight = Color(0xFF0369A1)
+val NextInfoContainerLight = Color(0xFFE0F2FE)
+val NextOnInfoContainerLight = Color(0xFF0C4A6E)
+
+// Brand icon fallback colors
 val BrandWhatsApp = Color(0xFF1E9E56)
 val BrandInstagram = Color(0xFFD63E7A)
 val BrandYouTube = Color(0xFFD93025)
@@ -96,12 +113,4 @@ val BrandSnapchat = Color(0xFFC9A600)
 val BrandFacebook = Color(0xFF1867C0)
 val BrandShopping = Color(0xFFE06620)
 val BrandGame = Color(0xFF6B42C7)
-val BrandBank = Color(0xFF0E6B56)
-
-// Default template aliases (kept to avoid any stray refs)
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-val Purple40 = Color(0xFF6650A4)
-val PurpleGrey40 = Color(0xFF625B71)
-val Pink40 = Color(0xFF7D5260)
+val BrandBank = Color(0xFF0F766E)

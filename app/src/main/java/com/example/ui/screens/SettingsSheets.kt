@@ -230,7 +230,7 @@ private fun KeepAliveOemSheetContent(
 
     Text("OEM battery keep-alive guide", style = MaterialTheme.typography.headlineSmall)
     Text(
-        text = "Select your phone manufacturer so NotiCap Lite shows the exact background settings needed to stay alive.",
+        text = "Select your phone manufacturer so NotiCap Next shows the exact background settings needed to stay alive.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -304,7 +304,7 @@ private fun KeepAliveOemSheetContent(
     if (profile.supportsRecentsLock) {
         CheckRow(
             title = "Lock in Recents",
-            subtitle = "Pin NotiCap Lite in your recent apps switcher",
+            subtitle = "Pin NotiCap Next in your recent apps switcher",
             done = checklist.lockedInRecents,
             onClick = { onToggleChecklist("lockedInRecents") },
         )
