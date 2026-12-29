@@ -311,4 +311,107 @@ class LadyDiagnosticEngine {
             accumulated.toString().ifBlank { error("Loxy AI returned an empty reply.") }
         }
     }
+
+    /**
+     * Builds a diagnostic plan entirely on-device: no network call, no Firebase, no
+     * App Check.
+     *
+     * This is the fallback used whenever Loxy AI cannot reach Firebase AI Logic - App
+     * Check rejection, Firebase not yet initialised, a timeout, or an HTTP 429/5xx
+     * response. Because it is pure and local it always produces a usable answer, so the
+     * user is never left with an error instead of a diagnosis.
+     */
+    fun buildLocalPlan(snapshot: LadyDiagnosticsSnapshot): LadyDiagnosticPlan {
+        val actions = buildList {
+            if (!snapshot.masterEnabled) {
+                add(
+                    LadyRecommendedAction(
+                        actionId = LadyFixActionId.ENABLE_MASTER,
+                        title = "Turn filtering back ON",
+                        reason = "Master filtering is paused, so no notifications are being capped.",
+                    ),
+                )
+            }
+            if (snapshot.focusSecondsRemaining > 0) {
+                add(
+                    LadyRecommendedAction(
+                        actionId = LadyFixActionId.STOP_FOCUS,
+                        title = "Clear active Focus timer",
+                        reason = "A Focus timer is still running (${snapshot.focusSecondsRemaining}s left).",
+                    ),
+                )
+            }
+            if (!snapshot.listenerPermissionGranted) {
+                add(
+                    LadyRecommendedAction(
+                        actionId = LadyFixActionId.OPEN_NOTIF_ACCESS,
+                        title = "Grant Notification Access",
+                        reason = "Without it NotiCap cannot see or cap incoming notifications.",
+                    ),
+                )
+            } else if (!snapshot.serviceRunning) {
+                add(
+                    LadyRecommendedAction(
+                        actionId = LadyFixActionId.REBIND_LISTENER,
+                        title = "Restart notification listener",
+                        reason = "Notification Access is granted but the listener is not bound.",
+                    ),
+                )
+            }
+            if (!snapshot.postNotifPermissionGranted) {
+                add(
+                    LadyRecommendedAction(
+                        actionId = LadyFixActionId.REQUEST_POST_NOTIF,
+                        title = "Grant Post Notifications permission",
+                        reason = "Held digests cannot be shown without it.",
+                    ),
+                )
+            }
+            if (!snapshot.batteryUnrestricted) {
+                add(
+                    LadyRecommendedAction(
+                        actionId = LadyFixActionId.OPEN_BATTERY_SETTINGS,
+                        title = "Remove battery restrictions",
+                        reason = "Your OEM may kill the listener in the background.",
+                    ),
+                )
+            }
+            if (snapshot.dailyLimitExhausted) {
+                add(
+                    LadyRecommendedAction(
+                        actionId = LadyFixActionId.OPEN_PLANS,
+                        title = "Review plan / daily cap",
+                        reason = "The free daily capping limit is exhausted.",
+                    ),
+                )
+            }
+        }
+
+        val statusLevel = when {
+            !snapshot.listenerPermissionGranted || !snapshot.serviceRunning -> "critical"
+            actions.isNotEmpty() -> "warning"
+            else -> "healthy"
+        }
+
+        val headline = when (statusLevel) {
+            "critical" -> "On-device check: NotiCap needs attention"
+            "warning" -> "On-device check: a few things to fix"
+            else -> "On-device check: everything looks healthy"
+        }
+
+        val summary = buildString {
+            append("Loxy AI is offline (Firebase unreachable), so this ran entirely on your device. ")
+            append(if (actions.isEmpty()) "No problems found. " else "${actions.size} item(s) need attention. ")
+            append("Today: ${snapshot.totalAllowedToday} allowed, ${snapshot.totalHeldToday} held, ")
+            append("${snapshot.cappedAppsCount} app(s) capped. ")
+            append("Android ${snapshot.sdkInt} on ${snapshot.oemProfileLabel}.")
+        }
+
+        return LadyDiagnosticPlan(
+            statusLevel = statusLevel,
+            headline = headline,
+            summary = summary,
+            actions = actions,
+        )
+    }
 }

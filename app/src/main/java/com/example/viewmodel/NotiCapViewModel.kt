@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.ai.LadyChatMessage
 import com.example.ai.LadyDiagnosticEngine
+import com.example.ai.LadyDiagnosticPlan
 import com.example.ai.LadyFixActionId
 import com.example.ai.LadyRecommendedAction
 import com.example.data.ActiveBanner
@@ -653,13 +654,15 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
             } catch (e: TimeoutCancellationException) {
-                android.util.Log.e("NotiCapViewModel", "Loxy AI diagnosis timed out", e)
-                appendLadyError("Diagnosis timed out. Please check your connection and try again.")
+                android.util.Log.e("NotiCapViewModel", "Loxy AI diagnosis timed out; using on-device fallback", e)
+                replyWithLocalDiagnostics()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("NotiCapViewModel", "Loxy AI diagnosis failed", e)
-                appendLadyError(e.localizedMessage ?: "Loxy AI couldn't reach Firebase AI right now.")
+                // Firebase not initialised, App Check rejection, HTTP 429/5xx or any other
+                // transport failure: fall back to the on-device diagnostic instead of an error.
+                android.util.Log.e("NotiCapViewModel", "Loxy AI diagnosis failed; using on-device fallback", e)
+                replyWithLocalDiagnostics()
             }
         }
     }
@@ -677,9 +680,11 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         viewModelScope.launch {
+            // Declared outside the try so the catch blocks can tell whether a partial
+            // streamed reply was already added to the chat.
+            var streamingAdded = false
             try {
                 val snapshot = buildLadyDiagnosticsSnapshot()
-                var streamingAdded = false
                 val fullReply = ladyEngine.streamChatReply(
                     history = historyBefore,
                     userQuestion = trimmed,
@@ -716,14 +721,97 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                     state.copy(isLadyThinking = false, ladyMessages = updated)
                 }
             } catch (e: TimeoutCancellationException) {
-                android.util.Log.e("NotiCapViewModel", "Loxy AI chat timed out", e)
-                appendLadyError("Loxy AI timed out. Please try again.")
+                android.util.Log.e("NotiCapViewModel", "Loxy AI chat timed out; using on-device fallback", e)
+                replyWithLocalDiagnosticsForChat(assistantMsgId, streamingAdded)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                android.util.Log.e("NotiCapViewModel", "Loxy AI chat failed", e)
-                appendLadyError(e.localizedMessage ?: "Loxy AI encountered an error.")
+                // Firebase not initialised, App Check rejection, HTTP 429/5xx or any other
+                // transport failure: fall back to the on-device diagnostic instead of an error.
+                android.util.Log.e("NotiCapViewModel", "Loxy AI chat failed; using on-device fallback", e)
+                replyWithLocalDiagnosticsForChat(assistantMsgId, streamingAdded)
             }
+        }
+    }
+
+    /**
+     * On-device diagnostic fallback. Performs no network calls at all, so it always
+     * produces an answer and replaces the error the user would otherwise see when
+     * Firebase AI is unreachable - App Check rejection, Firebase not initialised, a
+     * timeout, or an HTTP 429/5xx response.
+     */
+    private suspend fun runLocalDiagnostics(context: Context): LadyDiagnosticPlan {
+        // Re-read the permission state straight from the system instead of trusting the
+        // cached UI state, so the fallback reflects what is actually true right now.
+        val listenerGranted = DeviceIntegration.isNotificationListenerEnabled(context)
+        val postNotifGranted = DeviceIntegration.isPostNotificationsGranted(context)
+        val batteryUnrestricted = DeviceIntegration.isBatteryUnrestricted(context)
+        return withContext(Dispatchers.Default) {
+            ladyEngine.buildLocalPlan(
+                buildLadyDiagnosticsSnapshot().copy(
+                    listenerPermissionGranted = listenerGranted,
+                    postNotifPermissionGranted = postNotifGranted,
+                    batteryUnrestricted = batteryUnrestricted,
+                ),
+            )
+        }
+    }
+
+    /** Appends the on-device diagnostic as a normal Loxy reply, never as an error. */
+    private suspend fun replyWithLocalDiagnostics() {
+        val plan = runCatching { runLocalDiagnostics(appContext) }.getOrNull()
+        if (plan == null) {
+            appendLadyError("Loxy AI couldn't reach Firebase AI right now.")
+            return
+        }
+        _uiState.update {
+            it.copy(
+                isLadyThinking = false,
+                ladyLastStatusLevel = plan.statusLevel,
+                ladyMessages = it.ladyMessages + LadyChatMessage(
+                    id = ladySeq++,
+                    isFromUser = false,
+                    text = "${plan.headline}\n${plan.summary}",
+                    actions = plan.actions,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Chat variant of [replyWithLocalDiagnostics]: reuses the streaming placeholder when
+     * one was already added, so the local answer replaces the partial text instead of
+     * leaving a half-streamed message next to a second reply.
+     */
+    private suspend fun replyWithLocalDiagnosticsForChat(assistantMsgId: Long, streamingAdded: Boolean) {
+        val plan = runCatching { runLocalDiagnostics(appContext) }.getOrNull()
+        if (plan == null) {
+            appendLadyError("Loxy AI couldn't reach Firebase AI right now.")
+            return
+        }
+        val localText = "${plan.headline}\n${plan.summary}"
+        _uiState.update { state ->
+            val updated = if (streamingAdded) {
+                state.ladyMessages.map { msg ->
+                    if (msg.id == assistantMsgId) {
+                        msg.copy(text = localText, actions = plan.actions, isError = false)
+                    } else {
+                        msg
+                    }
+                }
+            } else {
+                state.ladyMessages + LadyChatMessage(
+                    id = assistantMsgId,
+                    isFromUser = false,
+                    text = localText,
+                    actions = plan.actions,
+                )
+            }
+            state.copy(
+                isLadyThinking = false,
+                ladyLastStatusLevel = plan.statusLevel,
+                ladyMessages = updated,
+            )
         }
     }
 
