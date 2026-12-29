@@ -18,6 +18,10 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
+import com.example.data.widget.CustomWidgetSpec
+import com.example.data.widget.WidgetColorTheme
+import com.example.data.widget.WidgetMetricFocus
+import com.example.data.widget.WidgetShape
 import org.json.JSONObject
 
 private const val TAG = "LoxyAIDiagnosticEngine"
@@ -176,6 +180,45 @@ class LadyDiagnosticEngine {
             },
         )
 
+    private val widgetSchema = Schema.obj(
+        properties = mapOf(
+            "title" to Schema.string(description = "Short punchy widget title, 1-3 words (max 28 chars)"),
+            "subtitle" to Schema.string(description = "Short helpful subtitle, 2-4 words (max 36 chars)"),
+            "shape" to Schema.enumeration(
+                values = WidgetShape.entries.map { it.name },
+                description = "Widget silhouette shape matching the user's request",
+            ),
+            "metricFocus" to Schema.enumeration(
+                values = WidgetMetricFocus.entries.map { it.name },
+                description = "Primary live metric displayed on the widget",
+            ),
+            "colorTheme" to Schema.enumeration(
+                values = WidgetColorTheme.entries.map { it.name },
+                description = "Bright Pixel color palette matching the mood requested",
+            ),
+            "showStatusBadge" to Schema.boolean(description = "Whether to display the live status badge chip"),
+        ),
+    )
+
+    private fun createWidgetModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai.generativeModel(
+            modelName = modelName,
+            systemInstruction = content {
+                text(
+                    "You are Loxy AI designing custom bright Material 3 Expressive Android home screen widgets for NotiCap Next. " +
+                        "Pick a crisp title, subtitle, shape, metric focus, color theme, and status badge toggle that best match the user's request.",
+                )
+            },
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = widgetSchema
+                maxOutputTokens = 4096
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            },
+        )
+
     private val primaryChatModel by lazy {
         createChatModel("gemini-4-hydrogen", ThinkingLevel.LOW)
     }
@@ -187,6 +230,12 @@ class LadyDiagnosticEngine {
     }
     private val fallbackDiagModel by lazy {
         createDiagnosticModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
+    }
+    private val primaryWidgetModel by lazy {
+        createWidgetModel("gemini-4-hydrogen", ThinkingLevel.LOW)
+    }
+    private val fallbackWidgetModel by lazy {
+        createWidgetModel("gemini-3.5-flash-lite", ThinkingLevel.MINIMAL)
     }
 
     private fun isTransientAiFailure(e: Exception): Boolean {
@@ -413,5 +462,41 @@ class LadyDiagnosticEngine {
             summary = summary,
             actions = actions,
         )
+    }
+
+    suspend fun generateCustomWidgetSpec(
+        userPrompt: String,
+        snapshot: LadyDiagnosticsSnapshot,
+    ): CustomWidgetSpec {
+        val prompt = """
+            Design a bright Pixel-style NotiCap Next home screen widget for this user request:
+            "$userPrompt"
+
+            Live context (for relevant metric/title choice only; do not include sensitive data):
+            - Capped apps: ${snapshot.cappedAppsCount}
+            - Held today: ${snapshot.totalHeldToday}
+            - Allowed today: ${snapshot.totalAllowedToday}
+            - Focus seconds remaining: ${snapshot.focusSecondsRemaining}
+            - Master filtering enabled: ${snapshot.masterEnabled}
+
+            Return only the structured JSON matching the schema.
+        """.trimIndent()
+
+        val rawJson = runWithFallback(primaryWidgetModel, fallbackWidgetModel) { model ->
+            val buffer = StringBuilder()
+            model.generateContentStream(prompt).collect { chunk ->
+                val delta = chunk.text
+                if (!delta.isNullOrEmpty()) {
+                    buffer.append(delta)
+                }
+            }
+            buffer.toString()
+        }
+
+        if (rawJson.isBlank()) {
+            error("Loxy AI returned an empty widget design.")
+        }
+
+        return CustomWidgetSpec.fromJson(rawJson)
     }
 }
