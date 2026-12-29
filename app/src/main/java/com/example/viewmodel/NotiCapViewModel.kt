@@ -680,9 +680,11 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         viewModelScope.launch {
+            // Declared outside the try so the catch blocks can tell whether a partial
+            // streamed reply was already added to the chat.
+            var streamingAdded = false
             try {
                 val snapshot = buildLadyDiagnosticsSnapshot()
-                var streamingAdded = false
                 val fullReply = ladyEngine.streamChatReply(
                     history = historyBefore,
                     userQuestion = trimmed,
