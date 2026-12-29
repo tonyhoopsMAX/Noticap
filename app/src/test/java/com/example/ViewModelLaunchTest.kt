@@ -55,8 +55,41 @@ class ViewModelLaunchTest {
             assertEquals(com.example.ui.theme.AppFontStyle.SPACE_GROTESK, vm.uiState.value.appFontStyle)
             assertTrue(vm.uiState.value.autoUpdateEnabled)
             assertEquals(com.example.util.ShizukuMode.NONE, vm.uiState.value.shizukuMode)
+            assertEquals(com.example.ui.theme.ThemeMode.SYSTEM, vm.uiState.value.themeMode)
+            assertTrue(vm.uiState.value.inAppSoundsEnabled)
+            assertTrue(vm.uiState.value.floatingNavBarEnabled)
+            assertTrue(vm.uiState.value.navBarBlurEnabled)
+            assertTrue(vm.uiState.value.aiEnabled)
+            assertTrue(vm.uiState.value.floatingAiEnabled)
         } finally {
             store.clear()
+        }
+    }
+
+    @Test
+    fun `custom widget spec round trips json and renders all pixel shapes`() {
+        val original = com.example.data.widget.CustomWidgetSpec(
+            title = "Mint Guard",
+            subtitle = "Zero clutter",
+            shape = com.example.data.widget.WidgetShape.CLOUD,
+            metricFocus = com.example.data.widget.WidgetMetricFocus.BATTERY_RAM,
+            colorTheme = com.example.data.widget.WidgetColorTheme.MINT_EMERALD,
+            showStatusBadge = true,
+        )
+        val restored = com.example.data.widget.CustomWidgetSpec.fromJson(original.toJson())
+        assertEquals(original, restored)
+
+        val snap = com.example.data.widget.WidgetLiveSnapshot(
+            heldToday = 14,
+            batteryPercent = 82,
+            ramSavedKb = 640.5,
+            focusActive = false,
+            masterEnabled = true,
+        )
+        com.example.data.widget.WidgetShape.entries.forEach { shape ->
+            val bmp = com.example.widget.WidgetShapeRenderer.renderBitmap(restored, snap, overrideShape = shape)
+            assertTrue(bmp.width > 0 && bmp.height > 0)
+            bmp.recycle()
         }
     }
 

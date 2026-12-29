@@ -14,7 +14,9 @@ import com.example.data.HyperOsProfile
 import com.example.data.LimitWindow
 import com.example.data.PlanTier
 import com.example.data.TelemetryPollInterval
+import com.example.data.widget.CustomWidgetSpec
 import com.example.ui.theme.AppFontStyle
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import com.example.util.ShizukuMode
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +70,14 @@ data class StoredPreferences(
     val autoUpdateEnabled: Boolean = true,
     val shizukuMode: ShizukuMode = ShizukuMode.NONE,
     val lastSeenChangelogVersion: String = "",
+    // Appearance, Sound, Navigation, AI controls & Custom Widget
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val inAppSoundsEnabled: Boolean = true,
+    val floatingNavBarEnabled: Boolean = true,
+    val navBarBlurEnabled: Boolean = true,
+    val aiEnabled: Boolean = true,
+    val floatingAiEnabled: Boolean = true,
+    val customWidgetSpecJson: String = CustomWidgetSpec().toJson(),
 ) {
     companion object {
         fun todayKey(nowMs: Long = System.currentTimeMillis()): String =
@@ -117,6 +127,14 @@ class NotiCapPreferences(private val context: Context) {
         val AUTO_UPDATE_ENABLED = booleanPreferencesKey("auto_update_enabled")
         val SHIZUKU_MODE = stringPreferencesKey("shizuku_mode")
         val LAST_SEEN_CHANGELOG_VERSION = stringPreferencesKey("last_seen_changelog_version")
+        // Appearance, Sound, Navigation, AI controls & Custom Widget
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val IN_APP_SOUNDS_ENABLED = booleanPreferencesKey("in_app_sounds_enabled")
+        val FLOATING_NAV_BAR_ENABLED = booleanPreferencesKey("floating_nav_bar_enabled")
+        val NAV_BAR_BLUR_ENABLED = booleanPreferencesKey("nav_bar_blur_enabled")
+        val AI_ENABLED = booleanPreferencesKey("ai_enabled")
+        val FLOATING_AI_ENABLED = booleanPreferencesKey("floating_ai_enabled")
+        val CUSTOM_WIDGET_SPEC_JSON = stringPreferencesKey("custom_widget_spec_json")
     }
 
     val prefsFlow: Flow<StoredPreferences> = context.notiCapDataStore.data.map { p ->
@@ -175,6 +193,15 @@ class NotiCapPreferences(private val context: Context) {
                 ShizukuMode.entries.firstOrNull { it.name == name }
             } ?: ShizukuMode.NONE,
             lastSeenChangelogVersion = p[Keys.LAST_SEEN_CHANGELOG_VERSION] ?: "",
+            themeMode = p[Keys.THEME_MODE]?.let { name ->
+                ThemeMode.entries.firstOrNull { it.name == name }
+            } ?: ThemeMode.SYSTEM,
+            inAppSoundsEnabled = p[Keys.IN_APP_SOUNDS_ENABLED] ?: true,
+            floatingNavBarEnabled = p[Keys.FLOATING_NAV_BAR_ENABLED] ?: true,
+            navBarBlurEnabled = p[Keys.NAV_BAR_BLUR_ENABLED] ?: true,
+            aiEnabled = p[Keys.AI_ENABLED] ?: true,
+            floatingAiEnabled = p[Keys.FLOATING_AI_ENABLED] ?: true,
+            customWidgetSpecJson = p[Keys.CUSTOM_WIDGET_SPEC_JSON] ?: CustomWidgetSpec().toJson(),
         )
     }
 
@@ -270,6 +297,27 @@ class NotiCapPreferences(private val context: Context) {
         }
         fun setLastSeenChangelogVersion(version: String) {
             prefs[Keys.LAST_SEEN_CHANGELOG_VERSION] = version
+        }
+        fun setThemeMode(mode: ThemeMode) {
+            prefs[Keys.THEME_MODE] = mode.name
+        }
+        fun setInAppSoundsEnabled(enabled: Boolean) {
+            prefs[Keys.IN_APP_SOUNDS_ENABLED] = enabled
+        }
+        fun setFloatingNavBarEnabled(enabled: Boolean) {
+            prefs[Keys.FLOATING_NAV_BAR_ENABLED] = enabled
+        }
+        fun setNavBarBlurEnabled(enabled: Boolean) {
+            prefs[Keys.NAV_BAR_BLUR_ENABLED] = enabled
+        }
+        fun setAiEnabled(enabled: Boolean) {
+            prefs[Keys.AI_ENABLED] = enabled
+        }
+        fun setFloatingAiEnabled(enabled: Boolean) {
+            prefs[Keys.FLOATING_AI_ENABLED] = enabled
+        }
+        fun setCustomWidgetSpecJson(json: String) {
+            prefs[Keys.CUSTOM_WIDGET_SPEC_JSON] = json
         }
     }
 }

@@ -59,11 +59,11 @@ fun PostSetupChangelogWindow(
 ) {
     val changelog = remember {
         listOf(
-            "Loxy AI assistant for live diagnostics & one-tap auto-fix",
-            "Per-app status-bar Network, RAM & Battery metrics + Leaderboard",
-            "Languages (6 locales + RTL) & 4 selectable bundled font styles",
-            "Shizuku pairing via Wireless Debugging or Root (su)",
-            "App Version screen with licenses, update check & auto-update toggle",
+            "Bright Pixel M3 Expressive UI with System, Light & Dark themes",
+            "Floating & frosted blur navigation bar + subtle in-app sounds",
+            "Floating Loxy AI assistant (with on/off toggle in Settings)",
+            "Pixel Circle, Cloud & AI-designed Home screen widgets",
+            "Languages (6 locales + RTL), 4 bundled fonts & Shizuku pairing",
         )
     }
 

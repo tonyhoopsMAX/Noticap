@@ -1,6 +1,6 @@
 {
   "name": "NotiCap Next",
-  "description": "Precision notification capping with per-app status-bar Network, RAM, and Battery metrics, Loxy AI troubleshooting and auto-fix, Shizuku wireless debug and root pairing, custom languages and fonts, and GitHub update checks.",
+  "description": "Bright Pixel M3 Expressive notification capping with System/Light/Dark themes, floating frosted blur navigation, in-app sounds, toggleable floating Loxy AI, Pixel Circle/Cloud/AI home screen widgets, and Shizuku pairing.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

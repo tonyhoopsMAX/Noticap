@@ -252,76 +252,228 @@ fun NotiCapBottomBar(
     currentTab: MainTab,
     heldCount: Int,
     hasMissingPermission: Boolean = false,
+    floating: Boolean = true,
+    blurEnabled: Boolean = true,
     onSelectTab: (MainTab) -> Unit,
 ) {
     val strings = com.example.util.LocalAppStrings.current
-    Column {
+    val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val baseSurface = MaterialTheme.colorScheme.surfaceContainerLow
+    val barBg = when {
+        blurEnabled && isDark -> baseSurface.copy(alpha = 0.78f)
+        blurEnabled && !isDark -> androidx.compose.ui.graphics.Color.White.copy(alpha = 0.80f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val borderColor = if (blurEnabled) {
+        if (isDark) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)
+        else MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
+    if (floating) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .then(androidx.compose.ui.Modifier.padding(bottom = 0.dp)),
+            contentAlignment = Alignment.Center,
         ) {
-            MainTab.entries.forEach { tab ->
-                val selected = tab == currentTab
-                val icon = when (tab) {
-                    MainTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
-                    MainTab.APPS -> if (selected) Icons.Rounded.Apps else Icons.Outlined.Apps
-                    MainTab.HELD -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
-                    MainTab.METRICS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
-                    MainTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
-                }
-                val badgeCount = if (tab == MainTab.HELD) heldCount else 0
-                val showErrorDot = hasMissingPermission && tab == MainTab.SETTINGS
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelectTab(tab) },
-                    modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (showErrorDot) {
-                                    Badge(containerColor = MaterialTheme.colorScheme.error)
-                                } else if (badgeCount > 0) {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(
+                        brush = if (blurEnabled) {
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f),
+                                    MaterialTheme.colorScheme.tertiary.copy(alpha = if (isDark) 0.12f else 0.08f),
+                                    MaterialTheme.colorScheme.secondary.copy(alpha = if (isDark) 0.16f else 0.10f),
+                                ),
+                            )
+                        } else {
+                            androidx.compose.ui.graphics.SolidColor(barBg)
+                        },
+                    ),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(32.dp),
+                    color = barBg,
+                    tonalElevation = if (blurEnabled) 2.dp else 4.dp,
+                    shadowElevation = if (blurEnabled) 10.dp else 6.dp,
+                    border = BorderStroke(1.dp, borderColor),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("floating_nav_bar"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MainTab.entries.forEach { tab ->
+                            val selected = tab == currentTab
+                            val icon = when (tab) {
+                                MainTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
+                                MainTab.APPS -> if (selected) Icons.Rounded.Apps else Icons.Outlined.Apps
+                                MainTab.HELD -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
+                                MainTab.METRICS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
+                                MainTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
+                            }
+                            val localizedLabel = when (tab) {
+                                MainTab.HOME -> strings.tabHome
+                                MainTab.APPS -> strings.tabApps
+                                MainTab.HELD -> strings.tabHeld
+                                MainTab.METRICS -> strings.tabMetrics
+                                MainTab.SETTINGS -> strings.tabSettings
+                            }
+                            val badgeCount = if (tab == MainTab.HELD) heldCount else 0
+                            val showErrorDot = hasMissingPermission && tab == MainTab.SETTINGS
+
+                            Surface(
+                                onClick = { onSelectTab(tab) },
+                                shape = RoundedCornerShape(24.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .testTag("nav_${tab.name.lowercase()}"),
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                                ) {
+                                    BadgedBox(
+                                        badge = {
+                                            if (showErrorDot) {
+                                                Badge(containerColor = MaterialTheme.colorScheme.error)
+                                            } else if (badgeCount > 0) {
+                                                Badge(
+                                                    containerColor = MaterialTheme.colorScheme.primary,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                ) {
+                                                    Text(
+                                                        text = if (badgeCount > 99) "99+" else "$badgeCount",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                    )
+                                                }
+                                            }
+                                        },
                                     ) {
-                                        Text(
-                                            text = if (badgeCount > 99) "99+" else "$badgeCount",
-                                            style = MaterialTheme.typography.labelSmall,
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = tab.label,
+                                            tint = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = localizedLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                            },
-                        ) {
-                            Icon(imageVector = icon, contentDescription = tab.label)
+                            }
                         }
-                    },
-                    label = {
-                        val localizedLabel = when (tab) {
-                            MainTab.HOME -> strings.tabHome
-                            MainTab.APPS -> strings.tabApps
-                            MainTab.HELD -> strings.tabHeld
-                            MainTab.METRICS -> strings.tabMetrics
-                            MainTab.SETTINGS -> strings.tabSettings
-                        }
-                        Text(
-                            text = localizedLabel,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                )
+                    }
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier.background(
+                brush = if (blurEnabled) {
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        colors = listOf(barBg.copy(alpha = 0.65f), barBg),
+                    )
+                } else {
+                    androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surface)
+                },
+            ),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(borderColor),
+            )
+            NavigationBar(
+                containerColor = if (blurEnabled) barBg else MaterialTheme.colorScheme.surface,
+                tonalElevation = if (blurEnabled) 1.dp else 0.dp,
+            ) {
+                MainTab.entries.forEach { tab ->
+                    val selected = tab == currentTab
+                    val icon = when (tab) {
+                        MainTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
+                        MainTab.APPS -> if (selected) Icons.Rounded.Apps else Icons.Outlined.Apps
+                        MainTab.HELD -> if (selected) Icons.Rounded.Inbox else Icons.Outlined.Inbox
+                        MainTab.METRICS -> if (selected) Icons.Rounded.BarChart else Icons.Outlined.BarChart
+                        MainTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings
+                    }
+                    val badgeCount = if (tab == MainTab.HELD) heldCount else 0
+                    val showErrorDot = hasMissingPermission && tab == MainTab.SETTINGS
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onSelectTab(tab) },
+                        modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (showErrorDot) {
+                                        Badge(containerColor = MaterialTheme.colorScheme.error)
+                                    } else if (badgeCount > 0) {
+                                        Badge(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        ) {
+                                            Text(
+                                                text = if (badgeCount > 99) "99+" else "$badgeCount",
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
+                                        }
+                                    }
+                                },
+                            ) {
+                                Icon(imageVector = icon, contentDescription = tab.label)
+                            }
+                        },
+                        label = {
+                            val localizedLabel = when (tab) {
+                                MainTab.HOME -> strings.tabHome
+                                MainTab.APPS -> strings.tabApps
+                                MainTab.HELD -> strings.tabHeld
+                                MainTab.METRICS -> strings.tabMetrics
+                                MainTab.SETTINGS -> strings.tabSettings
+                            }
+                            Text(
+                                text = localizedLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        ),
+                    )
+                }
             }
         }
     }

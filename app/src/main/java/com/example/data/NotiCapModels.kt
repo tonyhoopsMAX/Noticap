@@ -2,7 +2,9 @@ package com.example.data
 
 import androidx.compose.ui.graphics.Color
 import com.example.ai.LadyChatMessage
+import com.example.data.widget.CustomWidgetSpec
 import com.example.ui.theme.AppFontStyle
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import com.example.util.HealthCheckReport
 import com.example.util.ShizukuMode
@@ -425,6 +427,17 @@ data class NotiCapUiState(
     // Post-first-setup changelog window
     val showPostSetupChangelog: Boolean = false,
     val lastSeenChangelogVersion: String = "",
+    // Appearance, Sound, Navigation, AI controls & Widget Studio
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val inAppSoundsEnabled: Boolean = true,
+    val floatingNavBarEnabled: Boolean = true,
+    val navBarBlurEnabled: Boolean = true,
+    val aiEnabled: Boolean = true,
+    val floatingAiEnabled: Boolean = true,
+    val customWidgetSpec: CustomWidgetSpec = CustomWidgetSpec(),
+    val showWidgetStudioSheet: Boolean = false,
+    val isGeneratingWidget: Boolean = false,
+    val widgetPromptError: String? = null,
     val isReady: Boolean = false,
 ) {
     val totalAllowedToday: Int get() = maxOf(exactAllowedToday, apps.sumOf { it.allowedToday })

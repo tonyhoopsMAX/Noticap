@@ -270,7 +270,8 @@ jobs:
         if: steps.meta.outputs.build_type == 'debug'
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace 2>&1 | tee /tmp/assemble.log
+          mkdir -p build-logs
+          ./gradlew :app:assembleDebug --no-daemon --max-workers=2 --stacktrace 2>&1 | tee build-logs/assembleDebug.log
 
       - name: Collect build log
         if: always() && steps.meta.outputs.build_type == 'debug'
@@ -287,15 +288,15 @@ jobs:
 
           # Emit the Gradle output as workflow commands so it surfaces in the run's
           # annotations, which is the only part of the log reachable from this sandbox.
-          if [ ! -s /tmp/assemble.log ]; then
+          if [ ! -s build-logs/assembleDebug.log ]; then
             echo "::error::assembleDebug produced no output at all - Gradle died before running any task"
             exit 0
           fi
           echo "::group::assembleDebug output"
-          cat /tmp/assemble.log
+          cat build-logs/assembleDebug.log
           echo "::endgroup::"
           # Also emit the error lines individually so they land in annotations.
-          grep -nE "^e: |error:|FAILURE|What went wrong|Caused by|Execution failed|> Task .*FAILED|A problem occurred|Could not|Unresolved" /tmp/assemble.log \
+          grep -nE "^e: |error:|FAILURE|What went wrong|Caused by|Execution failed|> Task .*FAILED|A problem occurred|Could not|Unresolved" build-logs/assembleDebug.log \
             | head -40 | while IFS= read -r line; do
                 echo "::error::$line"
               done

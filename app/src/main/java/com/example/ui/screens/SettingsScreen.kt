@@ -16,20 +16,26 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
 import com.example.BuildConfig
 import com.example.data.CapPreset
 import com.example.data.HyperOsProfile
@@ -54,6 +61,7 @@ import com.example.ui.components.ExpressiveSettingSwitchRow
 import com.example.ui.components.SegmentedPosition
 import com.example.ui.theme.AppFontStyle
 import com.example.ui.theme.LocalSemanticColors
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import com.example.util.DeviceIntegration
 import com.example.util.LocalAppStrings
@@ -83,6 +91,13 @@ fun SettingsScreen(
     onOpenAppVersion: () -> Unit = {},
     onSelectLanguage: (AppLanguage) -> Unit = {},
     onSelectFontStyle: (AppFontStyle) -> Unit = {},
+    onSelectThemeMode: (ThemeMode) -> Unit = {},
+    onSetInAppSounds: (Boolean) -> Unit = {},
+    onSetFloatingNavBar: (Boolean) -> Unit = {},
+    onSetNavBarBlur: (Boolean) -> Unit = {},
+    onSetAiEnabled: (Boolean) -> Unit = {},
+    onSetFloatingAiEnabled: (Boolean) -> Unit = {},
+    onOpenWidgetStudio: () -> Unit = {},
 ) {
     val semantic = LocalSemanticColors.current
     val strings = LocalAppStrings.current
@@ -112,16 +127,162 @@ fun SettingsScreen(
             ExpressiveSettingRow(
                 icon = Icons.Rounded.AutoAwesome,
                 title = "Loxy AI · Troubleshooter",
-                subtitle = "Diagnose broken permissions, listener drops & run safe auto-fixes",
+                subtitle = if (state.aiEnabled) {
+                    "Diagnose broken permissions, listener drops & run safe auto-fixes"
+                } else {
+                    "Turned off · enable Loxy AI below in Navigation & AI"
+                },
                 position = SegmentedPosition.SINGLE,
-                iconBg = MaterialTheme.colorScheme.primaryContainer,
-                iconTint = MaterialTheme.colorScheme.primary,
-                badgeText = "AI",
-                badgeBg = MaterialTheme.colorScheme.primaryContainer,
-                badgeFg = MaterialTheme.colorScheme.primary,
+                iconBg = if (state.aiEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                iconTint = if (state.aiEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                badgeText = if (state.aiEnabled) "AI" else "Off",
+                badgeBg = if (state.aiEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                badgeFg = if (state.aiEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = onOpenLady,
                 modifier = Modifier.testTag("settings_row_lady"),
             )
+        }
+
+        // Pixel M3 Appearance, Theme & Sound
+        item(key = "group_appearance") {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ExpressiveSectionLabel(title = "Appearance & sound")
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = 20.dp,
+                        topEnd = 20.dp,
+                        bottomStart = 6.dp,
+                        bottomEnd = 6.dp,
+                    ),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Palette,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = "Theme mode",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = state.themeMode.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ThemeMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = state.themeMode == mode,
+                                    onClick = { onSelectThemeMode(mode) },
+                                    label = { Text(mode.label, maxLines = 1) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("theme_chip_${mode.name.lowercase()}"),
+                                )
+                            }
+                        }
+                    }
+                }
+                ExpressiveSettingSwitchRow(
+                    icon = Icons.Outlined.VolumeUp,
+                    title = "In-app sounds",
+                    subtitle = "Soft Pixel-style chimes for taps, toggles & AI actions",
+                    checked = state.inAppSoundsEnabled,
+                    onCheckedChange = onSetInAppSounds,
+                    position = SegmentedPosition.MIDDLE,
+                    iconBg = MaterialTheme.colorScheme.secondaryContainer,
+                    iconTint = MaterialTheme.colorScheme.secondary,
+                )
+                ExpressiveSettingRow(
+                    icon = Icons.Outlined.Widgets,
+                    title = "Home screen widgets",
+                    subtitle = "Pixel Circle, Cloud & Loxy AI custom widget designer",
+                    position = SegmentedPosition.BOTTOM,
+                    iconBg = MaterialTheme.colorScheme.tertiaryContainer,
+                    iconTint = MaterialTheme.colorScheme.tertiary,
+                    badgeText = "New",
+                    badgeBg = MaterialTheme.colorScheme.tertiaryContainer,
+                    badgeFg = MaterialTheme.colorScheme.onTertiaryContainer,
+                    onClick = onOpenWidgetStudio,
+                    modifier = Modifier.testTag("settings_row_widgets"),
+                )
+            }
+        }
+
+        // Navigation & Built-in AI Controls
+        item(key = "group_nav_ai") {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ExpressiveSectionLabel(title = "Navigation & AI")
+                Spacer(modifier = Modifier.height(6.dp))
+                ExpressiveSettingSwitchRow(
+                    icon = Icons.Outlined.ViewCarousel,
+                    title = "Floating navigation bar",
+                    subtitle = "Pill-style floating Pixel bottom bar over content",
+                    checked = state.floatingNavBarEnabled,
+                    onCheckedChange = onSetFloatingNavBar,
+                    position = SegmentedPosition.TOP,
+                    iconBg = MaterialTheme.colorScheme.primaryContainer,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                )
+                ExpressiveSettingSwitchRow(
+                    icon = Icons.Outlined.BlurOn,
+                    title = "Pixel blur nav style",
+                    subtitle = "Translucent frosted glass surface for the bottom bar",
+                    checked = state.navBarBlurEnabled,
+                    onCheckedChange = onSetNavBarBlur,
+                    position = SegmentedPosition.MIDDLE,
+                    iconBg = MaterialTheme.colorScheme.primaryContainer,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                )
+                ExpressiveSettingSwitchRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = "Built-in Loxy AI",
+                    subtitle = "Enable AI diagnostics, auto-fix & widget designer",
+                    checked = state.aiEnabled,
+                    onCheckedChange = onSetAiEnabled,
+                    position = SegmentedPosition.MIDDLE,
+                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.primary,
+                )
+                ExpressiveSettingSwitchRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = "Floating AI button",
+                    subtitle = if (state.aiEnabled) {
+                        "Show draggable Loxy AI bubble on main screens"
+                    } else {
+                        "Turn ON Built-in Loxy AI to use the floating bubble"
+                    },
+                    checked = state.floatingAiEnabled && state.aiEnabled,
+                    onCheckedChange = { wantOn ->
+                        if (state.aiEnabled) onSetFloatingAiEnabled(wantOn)
+                        else onSetAiEnabled(true)
+                    },
+                    position = SegmentedPosition.BOTTOM,
+                    iconBg = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         // Active Plan & Dev Preview Switcher

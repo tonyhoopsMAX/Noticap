@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.CapPreviewSummary
 import com.example.data.MainTab
 import com.example.data.RewardedAdReward
+import com.example.ui.components.FloatingAiFab
 import com.example.ui.components.FloatingToastPill
 import com.example.ui.components.FreshSplashOverlay
 import com.example.ui.components.GuideHandbookSheet
@@ -52,6 +53,7 @@ import com.example.ui.components.RewardedAdPreviewSheet
 import com.example.ui.components.RuleTestSheet
 import com.example.ui.components.ShizukuPairingSheet
 import com.example.ui.components.SlotLimitDialog
+import com.example.ui.components.WidgetStudioSheet
 import com.example.ui.screens.AppDetailScreen
 import com.example.ui.screens.AppVersionScreen
 import com.example.ui.screens.AppsScreen
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
             val viewModel: NotiCapViewModel = viewModel()
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             NotiCapTheme(
+                themeMode = state.themeMode,
                 appLanguage = state.appLanguage,
                 fontStyle = state.appFontStyle,
             ) {
@@ -216,6 +219,8 @@ private fun NotiCapNextRoot(
                             currentTab = state.currentTab,
                             heldCount = state.totalHeldToday,
                             hasMissingPermission = state.hasMissingRequiredPermission || !state.serviceRunning,
+                            floating = state.floatingNavBarEnabled,
+                            blurEnabled = state.navBarBlurEnabled,
                             onSelectTab = viewModel::selectTab,
                         )
                     }
@@ -422,6 +427,13 @@ private fun NotiCapNextRoot(
                                         onOpenAppVersion = { viewModel.setAppVersionScreenOpen(true) },
                                         onSelectLanguage = viewModel::setAppLanguage,
                                         onSelectFontStyle = viewModel::setAppFontStyle,
+                                        onSelectThemeMode = viewModel::setThemeMode,
+                                        onSetInAppSounds = viewModel::setInAppSoundsEnabled,
+                                        onSetFloatingNavBar = viewModel::setFloatingNavBarEnabled,
+                                        onSetNavBarBlur = viewModel::setNavBarBlurEnabled,
+                                        onSetAiEnabled = viewModel::setAiEnabled,
+                                        onSetFloatingAiEnabled = viewModel::setFloatingAiEnabled,
+                                        onOpenWidgetStudio = { viewModel.setWidgetStudioSheetOpen(true) },
                                     )
                                 }
                             }
@@ -438,6 +450,17 @@ private fun NotiCapNextRoot(
             onClose = viewModel::dismissBanner,
         )
 
+        FloatingAiFab(
+            visible = state.aiEnabled && state.floatingAiEnabled && !state.showOnboarding && selectedApp == null && !state.showAppVersionScreen && !showSplash,
+            onClick = { viewModel.setLadySheetOpen(true) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(
+                    end = 18.dp,
+                    bottom = if (state.floatingNavBarEnabled) 108.dp else 96.dp,
+                ),
+        )
+
         FloatingToastPill(
             toast = state.toast,
             onAction = {
@@ -449,7 +472,7 @@ private fun NotiCapNextRoot(
             },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (state.showOnboarding || selectedApp != null) 28.dp else 94.dp),
+                .padding(bottom = if (state.showOnboarding || selectedApp != null) 28.dp else 104.dp),
         )
 
         if (state.isDemoSheetOpen) {
@@ -560,6 +583,20 @@ private fun NotiCapNextRoot(
                 onProbeRoot = viewModel::probeRootIdentity,
                 onStartShizukuViaRoot = viewModel::startShizukuViaRoot,
                 onCopiedCommand = viewModel::showToast,
+            )
+        }
+
+        if (state.showWidgetStudioSheet) {
+            WidgetStudioSheet(
+                spec = state.customWidgetSpec,
+                snapshot = viewModel.buildWidgetLiveSnapshot(),
+                aiEnabled = state.aiEnabled,
+                isGenerating = state.isGeneratingWidget,
+                promptError = state.widgetPromptError,
+                onDismiss = { viewModel.setWidgetStudioSheetOpen(false) },
+                onUpdateSpec = viewModel::updateCustomWidgetSpec,
+                onGenerateWithAi = viewModel::generateWidgetWithAi,
+                onPinShape = viewModel::pinWidgetToHomeScreen,
             )
         }
 

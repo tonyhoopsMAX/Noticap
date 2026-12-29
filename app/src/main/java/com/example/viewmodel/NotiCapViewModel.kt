@@ -54,13 +54,22 @@ import com.example.data.NextPlanConstants
 import com.example.data.PlanTier
 import com.example.data.RewardedAdReward
 import com.example.data.TelemetryPollInterval
+import com.example.data.widget.CustomWidgetSpec
+import com.example.data.widget.WidgetLiveSnapshot
+import com.example.data.widget.WidgetShape
+import com.example.data.widget.WidgetStateStore
 import com.example.ui.theme.AppFontStyle
+import com.example.ui.theme.ThemeMode
 import com.example.util.AppLanguage
 import com.example.util.HardwareTelemetrySampler
+import com.example.util.NotiCapSoundPlayer
 import com.example.util.ShizukuHelper
 import com.example.util.ShizukuMode
+import com.example.util.UiSound
 import com.example.util.UpdateCheckResult
 import com.example.util.UpdateChecker
+import com.example.widget.NotiCapWidgetUpdater
+import com.example.widget.WidgetPinHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -300,9 +309,21 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
                             autoUpdateEnabled = prefs.autoUpdateEnabled,
                             shizukuMode = prefs.shizukuMode,
                             lastSeenChangelogVersion = prefs.lastSeenChangelogVersion,
+                            themeMode = prefs.themeMode,
+                            inAppSoundsEnabled = prefs.inAppSoundsEnabled,
+                            floatingNavBarEnabled = prefs.floatingNavBarEnabled,
+                            navBarBlurEnabled = prefs.navBarBlurEnabled,
+                            aiEnabled = prefs.aiEnabled,
+                            floatingAiEnabled = prefs.floatingAiEnabled,
+                            customWidgetSpec = CustomWidgetSpec.fromJson(prefs.customWidgetSpecJson),
                             isReady = true,
                         )
                     }
+                    NotiCapSoundPlayer.enabled = prefs.inAppSoundsEnabled
+                    val widgetSpec = CustomWidgetSpec.fromJson(prefs.customWidgetSpecJson)
+                    WidgetStateStore.saveSpec(appContext, widgetSpec)
+                    WidgetStateStore.saveLiveSnapshot(appContext, buildWidgetLiveSnapshot())
+                    NotiCapWidgetUpdater.refreshAll(appContext)
                     if (snap.remainingFocus > 0 && focusJob?.isActive != true) {
                         startFocusTicker(prefs.focusEndTimeMs)
                     }
@@ -353,6 +374,9 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectTab(tab: MainTab) {
+        if (_uiState.value.currentTab != tab) {
+            NotiCapSoundPlayer.play(UiSound.TAP)
+        }
         _uiState.update { it.copy(currentTab = tab, selectedAppId = null) }
         if (tab == MainTab.METRICS) {
             refreshHardwareTelemetryNow()
@@ -589,8 +613,133 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // --- Appearance, Sound, Navigation, AI Toggle & Home Screen Widgets ---
+    fun setThemeMode(mode: ThemeMode) {
+        NotiCapSoundPlayer.play(UiSound.TAP)
+        _uiState.update { it.copy(themeMode = mode) }
+        viewModelScope.launch { repository.preferences.update { it.setThemeMode(mode) } }
+    }
+
+    fun setInAppSoundsEnabled(enabled: Boolean) {
+        NotiCapSoundPlayer.enabled = enabled
+        if (enabled) NotiCapSoundPlayer.play(UiSound.TOGGLE_ON)
+        _uiState.update { it.copy(inAppSoundsEnabled = enabled) }
+        viewModelScope.launch { repository.preferences.update { it.setInAppSoundsEnabled(enabled) } }
+    }
+
+    fun setFloatingNavBarEnabled(enabled: Boolean) {
+        NotiCapSoundPlayer.play(if (enabled) UiSound.TOGGLE_ON else UiSound.TOGGLE_OFF)
+        _uiState.update { it.copy(floatingNavBarEnabled = enabled) }
+        viewModelScope.launch { repository.preferences.update { it.setFloatingNavBarEnabled(enabled) } }
+    }
+
+    fun setNavBarBlurEnabled(enabled: Boolean) {
+        NotiCapSoundPlayer.play(if (enabled) UiSound.TOGGLE_ON else UiSound.TOGGLE_OFF)
+        _uiState.update { it.copy(navBarBlurEnabled = enabled) }
+        viewModelScope.launch { repository.preferences.update { it.setNavBarBlurEnabled(enabled) } }
+    }
+
+    fun setAiEnabled(enabled: Boolean) {
+        NotiCapSoundPlayer.play(if (enabled) UiSound.AI_SPARK else UiSound.TOGGLE_OFF)
+        _uiState.update {
+            it.copy(
+                aiEnabled = enabled,
+                showLadySheet = if (!enabled) false else it.showLadySheet,
+            )
+        }
+        viewModelScope.launch { repository.preferences.update { it.setAiEnabled(enabled) } }
+        showToast(if (enabled) "Loxy AI turned ON" else "Loxy AI turned OFF")
+    }
+
+    fun setFloatingAiEnabled(enabled: Boolean) {
+        NotiCapSoundPlayer.play(if (enabled) UiSound.TOGGLE_ON else UiSound.TOGGLE_OFF)
+        _uiState.update { it.copy(floatingAiEnabled = enabled) }
+        viewModelScope.launch { repository.preferences.update { it.setFloatingAiEnabled(enabled) } }
+    }
+
+    fun buildWidgetLiveSnapshot(): WidgetLiveSnapshot {
+        val s = _uiState.value
+        val topApp = s.apps.maxByOrNull { it.heldToday + it.allowedToday }
+        return WidgetLiveSnapshot(
+            heldToday = s.totalHeldRecordedToday,
+            allowedToday = s.totalAllowedToday,
+            batteryPercent = s.hardwareTelemetry.batteryPercent,
+            ramSavedKb = s.analyticsSummary.savedStatusBarRamKbToday.toDouble(),
+            focusActive = s.focusSecondsRemaining > 0,
+            focusLabel = formatFocusCountdown(s.focusSecondsRemaining),
+            topAppName = topApp?.name ?: "All quiet",
+            topAppCount = topApp?.let { it.heldToday + it.allowedToday } ?: 0,
+            masterEnabled = s.masterEnabled,
+        )
+    }
+
+    fun setWidgetStudioSheetOpen(open: Boolean) {
+        if (open) {
+            NotiCapSoundPlayer.play(UiSound.TAP)
+            WidgetStateStore.saveLiveSnapshot(appContext, buildWidgetLiveSnapshot())
+        }
+        _uiState.update { it.copy(showWidgetStudioSheet = open, widgetPromptError = null) }
+    }
+
+    fun updateCustomWidgetSpec(spec: CustomWidgetSpec) {
+        NotiCapSoundPlayer.play(UiSound.TAP)
+        _uiState.update { it.copy(customWidgetSpec = spec, widgetPromptError = null) }
+        WidgetStateStore.saveSpec(appContext, spec)
+        WidgetStateStore.saveLiveSnapshot(appContext, buildWidgetLiveSnapshot())
+        NotiCapWidgetUpdater.refreshAll(appContext)
+        viewModelScope.launch { repository.preferences.update { it.setCustomWidgetSpecJson(spec.toJson()) } }
+    }
+
+    fun generateWidgetWithAi(prompt: String) {
+        if (!_uiState.value.aiEnabled) {
+            showToast("Turn ON Loxy AI in Settings first")
+            return
+        }
+        val trimmed = prompt.trim()
+        if (trimmed.isEmpty() || _uiState.value.isGeneratingWidget) return
+        NotiCapSoundPlayer.play(UiSound.AI_SPARK)
+        _uiState.update { it.copy(isGeneratingWidget = true, widgetPromptError = null) }
+        viewModelScope.launch {
+            try {
+                val spec = ladyEngine.generateCustomWidgetSpec(trimmed, buildLadyDiagnosticsSnapshot())
+                _uiState.update { it.copy(isGeneratingWidget = false, customWidgetSpec = spec) }
+                WidgetStateStore.saveSpec(appContext, spec)
+                WidgetStateStore.saveLiveSnapshot(appContext, buildWidgetLiveSnapshot())
+                NotiCapWidgetUpdater.refreshAll(appContext)
+                repository.preferences.update { it.setCustomWidgetSpecJson(spec.toJson()) }
+                NotiCapSoundPlayer.play(UiSound.SUCCESS)
+                showToast("Designed ${spec.shape.label} widget")
+            } catch (e: TimeoutCancellationException) {
+                _uiState.update { it.copy(isGeneratingWidget = false, widgetPromptError = "Widget design timed out. Please try again.") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = if (e.localizedMessage?.contains("FirebaseApp", ignoreCase = true) == true) {
+                    "Restart NotiCap Next online to initialize Loxy AI."
+                } else {
+                    e.localizedMessage ?: "Couldn't design widget right now."
+                }
+                _uiState.update { it.copy(isGeneratingWidget = false, widgetPromptError = msg) }
+            }
+        }
+    }
+
+    fun pinWidgetToHomeScreen(shape: WidgetShape?) {
+        NotiCapSoundPlayer.play(UiSound.SUCCESS)
+        WidgetStateStore.saveSpec(appContext, _uiState.value.customWidgetSpec)
+        WidgetStateStore.saveLiveSnapshot(appContext, buildWidgetLiveSnapshot())
+        NotiCapWidgetUpdater.refreshAll(appContext)
+        val message = WidgetPinHelper.pinToHomeScreen(appContext, shape)
+        showToast(message)
+    }
+
     // --- Loxy AI Troubleshooting & Auto-Fix ---
     fun setLadySheetOpen(open: Boolean) {
+        if (open && !_uiState.value.aiEnabled) {
+            showToast("Loxy AI is turned off in Settings")
+            return
+        }
+        if (open) NotiCapSoundPlayer.play(UiSound.AI_SPARK)
         _uiState.update { it.copy(showLadySheet = open) }
         if (open) {
             refreshDevicePermissions()
@@ -818,7 +967,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     private fun appendLadyError(message: String) {
         val userFriendly = when {
             message.contains("Default FirebaseApp is not initialized", ignoreCase = true) ->
-                "Firebase initialization is pending. Please restart NotiCap Next with an active internet connection to initialize Lady AI."
+                "Firebase initialization is pending. Please restart NotiCap Next with an active internet connection to initialize Loxy AI."
             message.contains("App Check", ignoreCase = true) ->
                 "App Check verification failed. Ensure you are running the genuine signed NotiCap Next build."
             else -> message
@@ -971,6 +1120,7 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleMaster(enabled: Boolean) {
+        NotiCapSoundPlayer.play(if (enabled) UiSound.TOGGLE_ON else UiSound.TOGGLE_OFF)
         viewModelScope.launch {
             repository.preferences.update { it.setMasterEnabled(enabled) }
             showToast(if (enabled) "Filtering resumed" else "Filtering paused")

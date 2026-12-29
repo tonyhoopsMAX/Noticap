@@ -45,6 +45,42 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".widget.NotiCapCircleWidgetProvider"
+            android:exported="false"
+            android:label="NotiCap Circle">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_circle_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NotiCapCloudWidgetProvider"
+            android:exported="false"
+            android:label="NotiCap Cloud">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cloud_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NotiCapCustomWidgetProvider"
+            android:exported="false"
+            android:label="NotiCap Custom">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_custom_info" />
+        </receiver>
     </application>
 
 </manifest>
