@@ -47,7 +47,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || '' }}
 
@@ -55,7 +55,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
@@ -193,7 +193,7 @@ jobs:
           sdkmanager --list_installed
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Ensure secrets env fallback exists for Secrets Gradle Plugin
         run: |
@@ -272,6 +272,16 @@ jobs:
       - name: Collect build log
         if: always() && steps.meta.outputs.build_type == 'debug'
         run: |
+          # Write the Gradle output to the path the upload step below expects. Without
+          # this the artifact step warns "No files were found" on every single run.
+          mkdir -p build-logs
+          if [ -s /tmp/assemble.log ]; then
+            cp /tmp/assemble.log build-logs/assembleDebug.log
+          else
+            echo "assembleDebug produced no output at all - Gradle died before running any task" \
+              > build-logs/assembleDebug.log
+          fi
+
           # Emit the Gradle output as workflow commands so it surfaces in the run's
           # annotations, which is the only part of the log reachable from this sandbox.
           if [ ! -s /tmp/assemble.log ]; then
@@ -289,7 +299,7 @@ jobs:
 
       - name: Upload build log
         if: always() && steps.meta.outputs.build_type == 'debug'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: assemble-debug-log
           path: build-logs/assembleDebug.log
@@ -325,7 +335,7 @@ jobs:
           ls -lh "dist-apk/${APK_NAME}"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.meta.outputs.app_slug }}-v${{ steps.meta.outputs.version_name }}-${{ steps.meta.outputs.build_type }}
           path: ${{ steps.apk.outputs.apk_path }}
@@ -334,7 +344,7 @@ jobs:
 
       - name: Upload unit test report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unit-test-report-${{ steps.meta.outputs.app_slug }}
           path: app/build/reports/tests/testDebugUnitTest/
