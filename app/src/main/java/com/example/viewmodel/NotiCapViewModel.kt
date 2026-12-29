@@ -728,13 +728,20 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun appendLadyError(message: String) {
+        val userFriendly = when {
+            message.contains("Default FirebaseApp is not initialized", ignoreCase = true) ->
+                "Firebase initialization is pending. Please restart NotiCap Next with an active internet connection to initialize Lady AI."
+            message.contains("App Check", ignoreCase = true) ->
+                "App Check verification failed. Ensure you are running the genuine signed NotiCap Next build."
+            else -> message
+        }
         _uiState.update {
             it.copy(
                 isLadyThinking = false,
                 ladyMessages = it.ladyMessages + LadyChatMessage(
                     id = ladySeq++,
                     isFromUser = false,
-                    text = message,
+                    text = userFriendly,
                     isError = true,
                 ),
             )
