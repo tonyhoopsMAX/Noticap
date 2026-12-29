@@ -245,16 +245,19 @@ jobs:
       - name: Decode release keystore from secrets
         if: steps.meta.outputs.build_type == 'release'
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Release builds require KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD repository secrets."
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Release builds require the ANDROID_KEYSTORE_BASE64 repository secret."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/my-upload-key.jks"
-          echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
+          # KEYSTORE_PATH is relative to the app module, so the keystore must land in app/.
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/release.keystore
+          if [ ! -s app/release.keystore ]; then
+            echo "::error::Decoded keystore is empty - ANDROID_KEYSTORE_BASE64 must hold the single-line base64 of the .jks file."
+            exit 1
+          fi
+          echo "Decoded release keystore ($(wc -c < app/release.keystore) bytes) into app/release.keystore"
 
       - name: Run unit tests
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
@@ -309,8 +312,8 @@ jobs:
       - name: Build Release APK
         if: steps.meta.outputs.build_type == 'release'
         env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PATH: release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: ./gradlew :app:assembleRelease --no-daemon --max-workers=2 --stacktrace
 
       - name: Prepare named APK artifact

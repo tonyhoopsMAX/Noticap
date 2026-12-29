@@ -16,21 +16,31 @@ android {
     applicationId = "com.aistudio.noticap.qrvkzm"
     minSdk = 24
     targetSdk = 37
-    versionCode = 92
+    // versionCode must strictly increase, or Android refuses to install the new APK over an
+    // existing one - that is what makes in-place updates work. GITHUB_RUN_NUMBER for this
+    // workflow currently sits at 45, which is BELOW the last shipped versionCode (92), so a
+    // raw run number would look like a downgrade and break updates. The +100 offset keeps
+    // every CI build above 92 while still climbing by exactly one per run; a local build
+    // (no run number) falls back to 100.
+    versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 100
     versionName = "0.9.0-next"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  // Do not remove or modify these signingConfigs. They are necessary for building, installing,
-  // and updating Android apps in AI Studio.
+  // Release signing is driven entirely by environment variables supplied by CI, so no
+  // keystore path, alias or password is hardcoded in the repository. KEYSTORE_PATH is
+  // resolved relative to this module, matching the workflow step that decodes the base64
+  // secret into app/release.keystore.
   signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
+      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "release.keystore"
       storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
+      // A PKCS12 keystore has no separate key password, so one value serves both.
+      val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
+      storePassword = keystorePassword
+      keyAlias = "noticap"
+      keyPassword = keystorePassword
     }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
