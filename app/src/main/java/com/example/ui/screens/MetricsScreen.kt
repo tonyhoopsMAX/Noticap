@@ -1,13 +1,14 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,7 +39,14 @@ import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NotificationsPaused
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -59,15 +68,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.AppResourceMetric
 import com.example.data.DailyStat
 import com.example.data.HardwareTelemetrySnapshot
@@ -124,7 +131,7 @@ fun MetricsScreen(
                         text = if (sectionIndex == 0) {
                             "Per-app Net, RAM & Battery status-bar cost"
                         } else {
-                            "App leaderboard & 7-day notification flow"
+                            "7-day peace flow & app leaderboard"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -154,7 +161,7 @@ fun MetricsScreen(
                     modifier = Modifier.padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    listOf("App Resources", "Leaderboard").forEachIndexed { idx, label ->
+                    listOf("App Resources", "7-Day Trends").forEachIndexed { idx, label ->
                         val selected = sectionIndex == idx
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -166,7 +173,10 @@ fun MetricsScreen(
                                 .clickable { sectionIndex = idx }
                                 .testTag("metrics_tab_$idx"),
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            ) {
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelLarge,
@@ -176,6 +186,7 @@ fun MetricsScreen(
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -220,6 +231,18 @@ fun MetricsScreen(
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (trendsUnlocked) {
+                            SevenDayAnalyticsCard(stats = state.dailyStats, summary = state.analyticsSummary)
+                        } else {
+                            ProMetricsLockCard(
+                                title = "7-day notification flow & CSV/JSON exports",
+                                body = "Unlock the 7-day Held vs Allowed chart, quiet rate scoring, and full per-app resource exports.",
+                                adsRemaining = entitlement.adsRemainingToday,
+                                onWatchAd = onWatchAdForMetricsPeek,
+                                onViewPlans = onOpenPlans,
+                            )
+                        }
+
                         LeaderboardCard(
                             todayMetrics = state.appResourceMetricsToday,
                             sevenDayMetrics = state.appResourceMetrics7d,
@@ -232,20 +255,11 @@ fun MetricsScreen(
                         EnginePrecisionCard(state = state)
 
                         if (trendsUnlocked) {
-                            SevenDayAnalyticsCard(stats = state.dailyStats, summary = state.analyticsSummary)
                             ExportMetricsCard(
                                 canExport = entitlement.tier.hasBackupAndExport,
                                 onExportCsv = onExportCsv,
                                 onExportJson = onExportJson,
                                 onOpenPlans = onOpenPlans,
-                            )
-                        } else {
-                            ProMetricsLockCard(
-                                title = "7-day notification flow & CSV/JSON exports",
-                                body = "Unlock the 7-day Held vs Allowed chart, quiet rate scoring, and full per-app resource exports.",
-                                adsRemaining = entitlement.adsRemainingToday,
-                                onWatchAd = onWatchAdForMetricsPeek,
-                                onViewPlans = onOpenPlans,
                             )
                         }
                     }
@@ -278,9 +292,13 @@ private fun DeviceHealthSummaryCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SectionLabel(icon = Icons.Outlined.BatteryChargingFull, title = "Device power & memory")
+                SectionLabel(
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    title = "Device health",
+                    modifier = Modifier.weight(1f),
+                )
                 StatusMicroPill(
                     text = if (hw.isCharging) "CHG · $batText" else batText,
                     color = if (hw.isCharging) semantic.allowed else MaterialTheme.colorScheme.primary,
@@ -307,17 +325,21 @@ private fun DeviceHealthSummaryCard(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = if (canCustomPoll) "Sampling rate" else "Sampling · 3s (Annual: 1s/5s)",
+                    text = if (canCustomPoll) "Sampling rate" else "Sampling rate · 3s (Annual: 1s / 5s)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     TelemetryPollInterval.entries.forEach { interval ->
                         val active = pollInterval == interval
                         Surface(
@@ -328,7 +350,8 @@ private fun DeviceHealthSummaryCard(
                                 if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                             ),
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     if (canCustomPoll || interval == TelemetryPollInterval.BALANCED) {
@@ -338,11 +361,19 @@ private fun DeviceHealthSummaryCard(
                                     }
                                 },
                         ) {
-                            Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Text(
                                     text = interval.label,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    ),
                                     color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -363,7 +394,7 @@ private fun StatusBarCostSummaryCard(summary: com.example.data.AnalyticsSummary)
         modifier = Modifier.fillMaxWidth().testTag("metrics_statusbar_summary"),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel(icon = Icons.Outlined.Memory, title = "Status-bar resource footprint (today)")
+            SectionLabel(icon = Icons.Outlined.Memory, title = "Status-bar footprint (today)")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricTile(
                     label = "Total alert RAM",
@@ -412,7 +443,7 @@ private fun PerAppResourceBreakdownSection(
     onOpenAppDetail: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionLabel(icon = Icons.Outlined.Wifi, title = "Per-app notification cost (today)")
+        SectionLabel(icon = Icons.Outlined.Wifi, title = "Per-app alert cost (today)")
         if (metrics.isEmpty()) {
             EmptyStateCard(
                 title = "No app resource samples today",
@@ -472,6 +503,8 @@ private fun AppResourceCard(
                         text = "${metric.totalToday} alerts · ${metric.allowedToday} shown · ${metric.heldToday} held",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Icon(
@@ -486,14 +519,14 @@ private fun AppResourceCard(
                 ResourceStatPill(
                     label = "Shade RAM",
                     value = metric.formatRamLabel(),
-                    sub = "Msg ${"%.1f".format(Locale.US, metric.payloadKb)}K · Img ${"%.1f".format(Locale.US, metric.bitmapKb)}K",
+                    sub = "Msg ${"%.1f".format(Locale.US, metric.payloadKb)}K",
                     accent = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
                 ResourceStatPill(
-                    label = "Battery wake",
+                    label = "Battery",
                     value = "${"%.2f".format(Locale.US, metric.estimatedBatteryDrainMah)} mAh",
-                    sub = "Saved ${"%.2f".format(Locale.US, metric.estimatedBatterySavedMah)} mAh",
+                    sub = "Saved ${"%.2f".format(Locale.US, metric.estimatedBatterySavedMah)}",
                     accent = semantic.proAmber,
                     modifier = Modifier.weight(1f),
                 )
@@ -502,7 +535,7 @@ private fun AppResourceCard(
                     value = metric.formatNetworkLabel(),
                     sub = "UID delta",
                     accent = semantic.exception,
-                    modifier = Modifier.weight(0.95f),
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -528,6 +561,7 @@ private fun ResourceStatPill(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -535,6 +569,7 @@ private fun ResourceStatPill(
                 style = MaterialTheme.typography.labelLarge.copy(fontFamily = TelemetryMonoFamily, fontWeight = FontWeight.Bold),
                 color = accent,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -542,6 +577,7 @@ private fun ResourceStatPill(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -588,25 +624,39 @@ private fun LeaderboardCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SectionLabel(icon = Icons.Outlined.EmojiEvents, title = "Notification leaderboard")
+                SectionLabel(
+                    icon = Icons.Outlined.EmojiEvents,
+                    title = "Leaderboard",
+                    modifier = Modifier.weight(1f),
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(false to "Today", true to "7 days").forEach { (is7d, lbl) ->
+                    listOf(false to "Today", true to "7d").forEach { (is7d, lbl) ->
                         val active = showSevenDay == is7d
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { showSevenDay = is7d },
                         ) {
-                            Text(
-                                text = lbl,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = lbl,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
@@ -653,8 +703,8 @@ private fun LeaderboardCard(
 
                     val headlineMetric = when (sort) {
                         LeaderboardSort.TOTAL_ALERTS -> "${item.totalToday} alerts"
-                        LeaderboardSort.MOST_HELD -> "${item.heldToday} held (${item.quietRatePercent}%)"
-                        LeaderboardSort.RAM_AND_WAKE -> "${item.formatRamLabel()} · ${"%.2f".format(Locale.US, item.estimatedBatteryDrainMah)} mAh"
+                        LeaderboardSort.MOST_HELD -> "${item.heldToday} (${item.quietRatePercent}%)"
+                        LeaderboardSort.RAM_AND_WAKE -> item.formatRamLabel()
                         LeaderboardSort.NETWORK_BYTES -> item.formatNetworkLabel()
                     }
 
@@ -675,15 +725,17 @@ private fun LeaderboardCard(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
+                                        .size(30.dp)
                                         .clip(CircleShape)
                                         .background(rankColor.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = "#$rank",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = TelemetryMonoFamily, fontWeight = FontWeight.Bold),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = TelemetryMonoFamily, fontWeight = FontWeight.Bold),
                                         color = rankColor,
+                                        maxLines = 1,
+                                        softWrap = false,
                                     )
                                 }
                                 AppIconBadge(
@@ -701,7 +753,11 @@ private fun LeaderboardCard(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "${item.heldToday} held · ${item.allowedToday} shown · ${item.formatRamLabel()} RAM",
+                                        text = if (sort == LeaderboardSort.RAM_AND_WAKE) {
+                                            "${item.heldToday} held · ${"%.2f".format(Locale.US, item.estimatedBatteryDrainMah)} mAh"
+                                        } else {
+                                            "${item.heldToday} held · ${item.allowedToday} shown"
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -713,6 +769,7 @@ private fun LeaderboardCard(
                                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = TelemetryMonoFamily, fontWeight = FontWeight.SemiBold),
                                     color = rankColor,
                                     maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                             LinearProgressIndicator(
@@ -742,7 +799,7 @@ private fun EnginePrecisionCard(state: NotiCapUiState) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel(icon = Icons.Outlined.Security, title = "Capping core precision (today)")
+            SectionLabel(icon = Icons.Outlined.Security, title = "Capping precision (today)")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MetricTile(
                     label = "Wake-ups saved",
@@ -792,97 +849,626 @@ private fun SevenDayAnalyticsCard(
 ) {
     val semantic = LocalSemanticColors.current
     val primaryColor = MaterialTheme.colorScheme.primary
-    val heldColor = semantic.held
+    val heldColor = semantic.allowed
+    val allowedColor = primaryColor
     val maxVal = stats.maxOfOrNull { it.allowed + it.held }?.coerceAtLeast(1) ?: 1
 
+    var selectedDayIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showHowItWorks by rememberSaveable { mutableStateOf(false) }
+
+    val effectiveIndex = (selectedDayIndex ?: stats.lastIndex).coerceIn(0, (stats.size - 1).coerceAtLeast(0))
+    val selectedDay = stats.getOrNull(effectiveIndex)
+
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testTag("seven_day_analytics_card"),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Header Row: Title, icon and quiet rate score
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "7-day flow",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(primaryColor.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BarChart,
+                            contentDescription = null,
+                            tint = primaryColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "7-Day Peace Flow",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "Last 7 days at a glance",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                // Peace score badge
+                val quietPercent = summary.quietRatePercent
+                val scoreColor = when {
+                    quietPercent >= 70 -> semantic.allowed
+                    quietPercent >= 40 -> MaterialTheme.colorScheme.primary
+                    else -> semantic.warning
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = scoreColor.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, scoreColor.copy(alpha = 0.45f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (quietPercent >= 70) Icons.Rounded.Check else Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = scoreColor,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "$quietPercent% Quiet",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = scoreColor,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+
+            // 3 Quick Glance Overview Cards
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                QuickMetricTile(
+                    label = "Silenced",
+                    value = "${summary.totalHeld7d}",
+                    sub = "Kept quiet",
+                    color = semantic.allowed,
+                    modifier = Modifier.weight(1f),
                 )
-                StatusMicroPill(
-                    text = "${summary.quietRatePercent}% held",
+                QuickMetricTile(
+                    label = "Allowed",
+                    value = "${summary.totalAllowed7d}",
+                    sub = "Delivered",
                     color = primaryColor,
+                    modifier = Modifier.weight(1f),
+                )
+                QuickMetricTile(
+                    label = "Daily Avg",
+                    value = "${"%.0f".format(Locale.US, summary.avgHeldPerDay)}",
+                    sub = "Quiet / day",
+                    color = semantic.exception,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Text(
-                text = "${summary.totalHeld7d} held · ${summary.totalAllowed7d} allowed · ${summary.totalExceptions7d} exceptions",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
 
             if (stats.isEmpty()) {
-                Text(
-                    text = "No notification history recorded yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                        .padding(top = 6.dp),
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 ) {
-                    val slotW = size.width / stats.size.coerceAtLeast(1)
-                    val barW = (slotW * 0.52f).coerceAtMost(28.dp.toPx())
-                    val usableH = size.height - 6.dp.toPx()
-                    stats.forEachIndexed { idx, d ->
-                        val cx = idx * slotW + slotW / 2f
-                        val heldH = (d.held.toFloat() / maxVal) * usableH
-                        val allowedH = (d.allowed.toFloat() / maxVal) * usableH
-                        val totalH = (heldH + allowedH).coerceAtLeast(if (d.held + d.allowed == 0) 3.dp.toPx() else 0f)
-                        drawRoundRect(
-                            color = primaryColor.copy(alpha = 0.2f),
-                            topLeft = Offset(cx - barW / 2f, size.height - totalH),
-                            size = Size(barW, totalH),
-                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsPaused,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp),
                         )
-                        if (heldH > 0f) {
-                            drawRoundRect(
-                                color = heldColor,
-                                topLeft = Offset(cx - barW / 2f, size.height - heldH),
-                                size = Size(barW, heldH),
-                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                            )
-                        }
-                        if (allowedH > 0f) {
-                            drawRoundRect(
-                                color = primaryColor,
-                                topLeft = Offset(cx - barW / 2f, size.height - heldH - allowedH),
-                                size = Size(barW, allowedH),
-                                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-                            )
-                        }
+                        Text(
+                            text = "No notification history yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "As alerts arrive throughout the week, your 7-day peace chart will populate here.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    stats.forEach { d ->
+            } else {
+                // Interactive 7-Day Bar Chart
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = d.dayLabel,
+                            text = "Tap a day to inspect",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            LegendDot(color = heldColor, label = "Held")
+                            LegendDot(color = allowedColor, label = "Allowed")
+                        }
+                    }
+
+                    // 7-day bar row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(156.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        stats.forEachIndexed { idx, day ->
+                            val isSelected = idx == effectiveIndex
+                            val isToday = idx == stats.lastIndex
+                            val totalDay = day.total
+                            val totalFrac = (totalDay.toFloat() / maxVal).coerceIn(0f, 1f)
+                            val heldFracOfTotal = if (totalDay > 0) day.held.toFloat() / totalDay else 0f
+                            val allowedFracOfTotal = if (totalDay > 0) day.allowed.toFloat() / totalDay else 0f
+
+                            val barMaxHeightDp = 96.dp
+                            val totalBarHeightDp = (barMaxHeightDp * totalFrac).coerceAtLeast(if (totalDay > 0) 8.dp else 4.dp)
+                            val heldHeightDp = totalBarHeightDp * heldFracOfTotal
+                            val allowedHeightDp = totalBarHeightDp * allowedFracOfTotal
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { selectedDayIndex = idx },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                            ) {
+                                // Day alert count badge
+                                Text(
+                                    text = if (totalDay > 0) "$totalDay" else "—",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    modifier = Modifier.padding(bottom = 4.dp),
+                                )
+
+                                // Vertical Bar Pill
+                                Box(
+                                    modifier = Modifier
+                                        .width(22.dp)
+                                        .height(barMaxHeightDp),
+                                    contentAlignment = Alignment.BottomCenter,
+                                ) {
+                                    // Background Track
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(
+                                                if (isSelected) {
+                                                    primaryColor.copy(alpha = 0.12f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
+                                                },
+                                            )
+                                            .then(
+                                                if (isSelected) {
+                                                    Modifier.border(1.5.dp, primaryColor, RoundedCornerShape(11.dp))
+                                                } else Modifier,
+                                            ),
+                                    )
+
+                                    if (totalDay > 0) {
+                                        Column(
+                                            modifier = Modifier
+                                                .width(22.dp)
+                                                .height(totalBarHeightDp)
+                                                .clip(RoundedCornerShape(11.dp)),
+                                            verticalArrangement = Arrangement.Bottom,
+                                        ) {
+                                            if (allowedHeightDp > 0.dp) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(allowedHeightDp)
+                                                        .background(allowedColor),
+                                                )
+                                            }
+                                            if (heldHeightDp > 0.dp) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(heldHeightDp)
+                                                        .background(heldColor),
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        // Minimal quiet dot
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(bottom = 6.dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.outlineVariant),
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                // Crisp 3-letter Day Label (Mon, Tue, Wed…)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (isSelected) primaryColor else Color.Transparent,
+                                ) {
+                                    Text(
+                                        text = day.dayLabel.take(3),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else if (isToday) {
+                                            primaryColor
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Clip,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                    )
+                                }
+                                // Subtle dot below Today so it stays obvious without cramping the label
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 2.dp)
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isToday) primaryColor else Color.Transparent),
+                                )
+                            }
+                        }
+                    }
+
+                    // Selected Day Detail Inspector Card
+                    if (selectedDay != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    val isToday = effectiveIndex == stats.lastIndex
+                                    val dayName = if (isToday) "Today · ${selectedDay.dayLabel}" else selectedDay.dayLabel
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            text = dayName,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (isToday) {
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = primaryColor.copy(alpha = 0.16f),
+                                            ) {
+                                                Text(
+                                                    text = "TODAY",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = primaryColor,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Text(
+                                        text = "${selectedDay.total} alerts",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+
+                                // Ratio indicator bar
+                                if (selectedDay.total > 0) {
+                                    val heldFrac = selectedDay.held.toFloat() / selectedDay.total
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(4.dp)),
+                                    ) {
+                                        if (selectedDay.held > 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(heldFrac.coerceAtLeast(0.01f))
+                                                    .fillMaxHeight()
+                                                    .background(heldColor),
+                                            )
+                                        }
+                                        if (selectedDay.allowed > 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight((1f - heldFrac).coerceAtLeast(0.01f))
+                                                    .fillMaxHeight()
+                                                    .background(allowedColor),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    DayStatPill(
+                                        label = "Silenced",
+                                        count = selectedDay.held,
+                                        color = heldColor,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    DayStatPill(
+                                        label = "Delivered",
+                                        count = selectedDay.allowed,
+                                        color = allowedColor,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    DayStatPill(
+                                        label = "Peace Rate",
+                                        count = selectedDay.quietRatePercent,
+                                        suffix = "%",
+                                        color = if (selectedDay.quietRatePercent >= 60) heldColor else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+
+                                // Clear human summary message
+                                val verdict = when {
+                                    selectedDay.total == 0 -> "🌿 Peaceful day — zero notifications were posted."
+                                    selectedDay.quietRatePercent >= 75 -> "🛡️ High focus — 75%+ of alerts were quietly filtered off your status bar."
+                                    selectedDay.quietRatePercent in 40..74 -> "⚖️ Balanced alerts — essential messages came through while noise was filtered."
+                                    else -> "🔔 Busy day — most incoming alerts were allowed through directly."
+                                }
+                                Text(
+                                    text = verdict,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LegendDot(color = heldColor, label = "Held")
-                    LegendDot(color = primaryColor, label = "Allowed / Exception")
+            }
+
+            // Accordion: Simple, clear "How this works"
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { showHowItWorks = !showHowItWorks },
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Info,
+                                contentDescription = null,
+                                tint = primaryColor,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "How this chart works",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showHowItWorks) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = if (showHowItWorks) "Collapse" else "Expand",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showHowItWorks) {
+                        Column(
+                            modifier = Modifier.padding(top = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            HowItWorksItem(
+                                title = "100% Private & On-Device",
+                                body = "No telemetry, notification text, or logs ever leave your phone. Calculations happen entirely on device.",
+                            )
+                            HowItWorksItem(
+                                title = "Real Resource Savings",
+                                body = "Each silenced alert stops screen wakeups, vibration motor spin, and SystemUI notification shade re-renders.",
+                            )
+                            HowItWorksItem(
+                                title = "Automatic 7-Day Window",
+                                body = "Stats automatically roll over daily so you always see your most recent 7 days of notification habits.",
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun QuickMetricTile(
+    label: String,
+    value: String,
+    sub: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = color.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.32f)),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = sub,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DayStatPill(
+    label: String,
+    count: Int,
+    suffix: String = "",
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = color.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.28f)),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = "$count$suffix",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = color,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HowItWorksItem(
+    title: String,
+    body: String,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -912,14 +1498,24 @@ private fun ExportMetricsCard(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
-                    Text(if (canExport) "Export CSV" else "CSV (Pro)")
+                    Text(
+                        text = if (canExport) "Export CSV" else "CSV (Pro)",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 OutlinedButton(
                     onClick = { if (canExport) onExportJson() else onOpenPlans() },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
-                    Text(if (canExport) "Export JSON" else "JSON (Pro)")
+                    Text(
+                        text = if (canExport) "Export JSON" else "JSON (Pro)",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -969,7 +1565,12 @@ private fun ProMetricsLockCard(
                 ) {
                     Icon(Icons.Outlined.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Ad peek ($adsRemaining/3)")
+                    Text(
+                        text = "Ad peek ($adsRemaining/3)",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Button(
                     onClick = onViewPlans,
@@ -980,7 +1581,12 @@ private fun ProMetricsLockCard(
                     ),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) {
-                    Text("View Plans")
+                    Text(
+                        text = "View Plans",
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -988,8 +1594,16 @@ private fun ProMetricsLockCard(
 }
 
 @Composable
-private fun SectionLabel(icon: ImageVector, title: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun SectionLabel(
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
@@ -998,8 +1612,10 @@ private fun SectionLabel(icon: ImageVector, title: String) {
         )
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1023,6 +1639,7 @@ private fun MetricTile(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -1030,6 +1647,7 @@ private fun MetricTile(
                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = TelemetryMonoFamily),
                 color = accent,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1045,17 +1663,25 @@ private fun StatusMicroPill(text: String, color: Color) {
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
             color = color,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
 
 @Composable
 private fun LegendDot(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }

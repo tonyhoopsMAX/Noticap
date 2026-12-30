@@ -250,7 +250,10 @@ data class DailyStat(
     val dayLabel: String,
     val allowed: Int,
     val held: Int,
-)
+) {
+    val total: Int get() = allowed + held
+    val quietRatePercent: Int get() = if (total > 0) ((held * 100) / total) else 0
+}
 
 enum class HyperOsProfile(
     val label: String,

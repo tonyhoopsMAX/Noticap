@@ -4,6 +4,13 @@
     <string name="splash_badge_next">NEXT</string>
     <string name="splash_tagline">Quiet focus. Smarter alerts.</string>
     <string name="splash_icon_cd">NotiCap Next 3D bell emblem</string>
+    <string name="splash_chip_shield">Smart Cap</string>
+    <string name="splash_chip_telemetry">Live Stats</string>
+    <string name="splash_chip_ai">Loxy AI</string>
+    <string name="splash_phase_init">Starting engine</string>
+    <string name="splash_phase_sync">Syncing live stats</string>
+    <string name="splash_phase_ready">Ready for quiet focus</string>
+    <string name="splash_skip_hint">Tap anywhere to skip</string>
     <string name="widget_circle_desc">Pixel Circle badge showing live NotiCap Next status</string>
     <string name="widget_cloud_desc">Soft Pixel Cloud widget for calm notification stats</string>
     <string name="widget_custom_desc">Custom or Loxy AI-designed NotiCap Next widget</string>
