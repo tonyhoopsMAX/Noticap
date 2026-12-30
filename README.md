@@ -4,7 +4,6 @@
 
 **The experimental NotiCap line — AI writing help and power features, built on the same foundation as the original.**
 
-[![Release](https://img.shields.io/github/v/release/tonyhoopsMAX/Noticap_Next?style=flat-square)](https://github.com/tonyhoopsMAX/Noticap_Next/releases/tag/next-dev-v0.9.0-next-b57)
 [![Downloads](https://img.shields.io/github/downloads/tonyhoopsMAX/Noticap_Next/total?style=flat-square)](https://github.com/tonyhoopsMAX/Noticap_Next/releases)
 [![Edition](https://img.shields.io/badge/Edition-Next_%C2%B7_Experimental-orange?style=flat-square)](#edition-notice)
 [![Platform](https://img.shields.io/badge/Platform-Android-7.0%2B-green?style=flat-square)](#releases--downloads)
