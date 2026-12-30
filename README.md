@@ -24,7 +24,7 @@
 > [!IMPORTANT]
 > **This is the experimental edition.** The original privacy-first NotiCap and the lightweight Lite edition live in separate repos:
 >
-> - 🛡️ **NotiCap (OG)** — privacy-first classic → LINK-PENDING *(relaunching soon)*
+> - 🛡️ **NotiCap (OG)** — privacy-first classic → [github.com/tonyhoopsMAX/Noticap_OG-Remix](https://github.com/tonyhoopsMAX/Noticap_OG-Remix)
 > - 🪶 **NotiCap Lite** — lightweight, no AI, no IAP → [github.com/tonyhoopsMAX/Noticap_Lite](https://github.com/tonyhoopsMAX/Noticap_Lite)
 > - 🧪 **NotiCap Next** — you are here
 >
@@ -136,7 +136,7 @@ This repository is public for auditing — check the code yourself.
 
 | You want… | Use |
 | :--- | :--- |
-| Privacy-first daily driver | **NotiCap OG** — LINK-PENDING *(relaunching soon)* |
+| Privacy-first daily driver | [**NotiCap OG**](https://github.com/tonyhoopsMAX/Noticap_OG-Remix) |
 | Lightweight, older or low-end phones | [**NotiCap Lite**](https://github.com/tonyhoopsMAX/Noticap_Lite) |
 | To test experimental AI features | **NotiCap Next** — you are here |
 
