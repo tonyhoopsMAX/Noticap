@@ -6,7 +6,6 @@
 
 [![Downloads](https://img.shields.io/github/downloads/tonyhoopsMAX/Noticap_Next/total?style=flat-square)](https://github.com/tonyhoopsMAX/Noticap_Next/releases)
 [![Edition](https://img.shields.io/badge/Edition-Next_%C2%B7_Experimental-orange?style=flat-square)](#edition-notice)
-[![Platform](https://img.shields.io/badge/Platform-Android-7.0%2B-green?style=flat-square)](#releases--downloads)
 [![License](https://img.shields.io/badge/License-PolyForm_Noncommercial-lightgrey?style=flat-square)](./app/LICENSE)
 
 <br />
