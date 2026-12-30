@@ -1613,6 +1613,14 @@ class NotiCapViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectPlanTier(tier: PlanTier) {
+        // The production edition must sell plans through Google Play Billing. Real billing is
+        // not wired up yet, and it cannot work for a sideloaded APK anyway, so block the
+        // switch with an explanation instead of silently granting a paid tier for free.
+        // The dev edition keeps simulated switching so testers can exercise every plan.
+        if (BuildConfig.ENABLE_IAP && tier != PlanTier.FREE) {
+            showToast("Paid plans are sold through Google Play. Install NotiCap Next from Google Play to upgrade.")
+            return
+        }
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             val expiresAt = when (tier) {

@@ -8,6 +8,14 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+// Two distributions of the same app, same applicationId and same signing key so either can
+// update over the other in place:
+//   -PenableIap=false (default) -> "next_dev": plan switching is simulated, for testing
+//   -PenableIap=true            -> production: plan changes must go through Google Play Billing
+val enableIap: Boolean = (project.findProperty("enableIap") as String?)
+  ?.toBooleanStrictOrNull()
+  ?: false
+
 android {
   namespace = "com.example"
   compileSdk { version = release(37) { minorApiLevel = 0 } }
@@ -25,6 +33,8 @@ android {
     versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 100
     versionName = "0.9.0-next"
 
+    buildConfigField("boolean", "ENABLE_IAP", enableIap.toString())
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -39,7 +49,7 @@ android {
       // A PKCS12 keystore has no separate key password, so one value serves both.
       val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
       storePassword = keystorePassword
-      keyAlias = "noticap"
+      keyAlias = System.getenv("KEY_ALIAS") ?: "noticap"
       keyPassword = keystorePassword
     }
     create("debugConfig") {

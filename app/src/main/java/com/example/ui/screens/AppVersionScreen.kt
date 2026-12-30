@@ -179,6 +179,16 @@ fun AppVersionScreen(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
+                        text = if (BuildConfig.ENABLE_IAP) {
+                            "Production edition · plans sold through Google Play"
+                        } else {
+                            "Dev edition · simulated plans, for testing only"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
                         text = "${BuildConfig.APPLICATION_ID} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
